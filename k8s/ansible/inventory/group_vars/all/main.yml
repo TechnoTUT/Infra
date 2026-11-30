@@ -56,8 +56,8 @@ multus_enabled: true         # PRO DJ LINK / Ableton Link 用の L2 接続
 # vxlan-cni: Pod の manifest (cni-args の vlan) で VLAN を選んでつなぐ。VLAN は FortiGate との間の VXLAN で運ぶ。
 # ノードのトランクや VLAN の設定は要らない。vxlan_cni ロールがプラグインと DHCP デーモンを、addons ロールが NAD を入れる。
 vxlan_cni_enabled: true
-vxlan_cni_version: "v0.2.0"
-vxlan_cni_sha256: "123c36d582bb37a2dec99a0aaf2108ea0249b7b067e164fe0f9203aeced4f1b1"  # vxlan-linux-amd64 (リリースの SHA256SUMS)
+vxlan_cni_version: "v0.2.1"
+vxlan_cni_sha256: "9725d0ae6d017cdc614c373ff8571f0615e8cbe7f10c9c3519cd01124397e318"  # vxlan-linux-amd64 (リリースの SHA256SUMS)
 vxlan_cni_remote: "192.168.99.129"   # FortiGate の dmz。VXLAN の相手 (VTEP)
 vxlan_cni_vni_offset: 0              # VNI = VLAN ID + これ。FortiGate の VXLAN インターフェース (vxlan10, vxlan20) の VNI と合わせる
 vxlan_cni_nad_name: vxlan
@@ -196,7 +196,7 @@ externaldns_chart_version: "1.21.1"
 externaldns_release: external-dns-fortigate
 externaldns_helm_wait: true            # webhook は FortiGate に届くまで Ready にならない
 externaldns_webhook_image: ghcr.io/technotut/external-dns-fortigate-webhook
-externaldns_webhook_tag: "0.1.1"
+externaldns_webhook_tag: "0.1.2"
 externaldns_fortigate_url: "https://{{ dns_server }}"
 externaldns_fortigate_zone: "{{ dns_zone }}"   # FortiGate の dns-database の名前
 # 逆引きのゾーン (FortiGate の dns-database の名前)。webhook が A レコードから PTR を作る。

@@ -91,7 +91,7 @@ Ansible の `addons` ロールが、`site.yml` から `tasks_from: dns` で導�
 | `dns_zone` | `svc.technotut.net` | 管理対象のゾーン |
 | `dns_server` | `192.168.99.129` | FortiGate (dmz)。CoreDNS の転送先と REST API の宛先 |
 | `externaldns_chart_version` | `1.21.1` | Helm チャートの版数 |
-| `externaldns_webhook_image` / `externaldns_webhook_tag` | `ghcr.io/technotut/external-dns-fortigate-webhook` / `0.1.1` | webhook のイメージ |
+| `externaldns_webhook_image` / `externaldns_webhook_tag` | `ghcr.io/technotut/external-dns-fortigate-webhook` / `0.1.2` | webhook のイメージ |
 | `externaldns_fortigate_insecure` | `true` | FortiGate の証明書が自己署名のため、検証を省略 |
 | `externaldns_fortigate_token_in_query` | `false` | Bearer ヘッダで認証できない場合に `true` |
 | `externaldns_fortigate_dry_run` | `false` | `true` なら FortiGate へ書込まず、内容をログに出力 |
