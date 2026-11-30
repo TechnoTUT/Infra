@@ -9,3 +9,11 @@ updates:
     directory: "/docs"
     schedule:
       interval: "weekly"
+
+  # plmux のリリースに合わせて、マニフェストのイメージのタグを上げる (Deployment と plmux-carabiner を同じ PR で)
+  - package-ecosystem: "docker"
+    directory: "/k8s/manifest/plmux"
+    schedule:
+      interval: "daily"
+    ignore:
+      - dependency-name: "nicolaka/netshoot"   # 調査用の一時的な Pod (capture.yaml)
