@@ -47,7 +47,7 @@ curl -s -X PUT http://moipctl.svc.technotut.net/api/nodes/utone-a1b2c3/alias \
 操作できるのは、`rx` (`start` / `switch` / `stop`)、`tx`、`multiview`、`signage` (`start` / `stop`) です。1 台だけに送るときは `POST /api/nodes/<id>/<役割>/<操作>` です。変化をリアルタイムに受け取るときは、`GET /api/events` (Server-Sent Events) を使います。
 
 ## 端末の条件
-- utone-linux の、端末が mDNS で広報する版 (moip-toolkit の `moip web` が動いていること。`nweb.service` を有効にします)。
+- utone-linux の、端末が mDNS で広報する版 (moip-toolkit の `moip web` が動いていること。`moip-web` サービスを有効にします。`sudo systemctl enable --now moip-web`)。
 - 端末の `id` はホスト名です。utone-linux は、起動時にホスト名を `utone-` と MAC アドレスの下位 6 桁 (例: `utone-a1b2c3`) にします。ホスト名を手で変えた端末は、その名前が `id` になるので、重複させないでください。
 - 端末が AV ネットワーク (VLAN 20) か、入口のサイネージ用のネットワーク (VLAN 42) に接続していること。
 
