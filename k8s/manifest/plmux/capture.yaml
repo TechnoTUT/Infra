@@ -2,9 +2,8 @@
 # DJ の VLAN 10 を pcap に記録する。rekordbox 7.2.20 / 6.8.8 以降が、plmux (仮想 CDJ) を
 # 「暗号化されていない接続 (Non-secure connection)」と警告する件で、何を見て判定しているかを調べる。
 #
-# この Pod に届くのは、ブロードキャスト (PRO DJ LINK の 50000-50002 の announce・keep-alive・ステータス、
-# DHCP、ARP など) と、この Pod 宛ての通信だけ。rekordbox の PC と DJ 機器のあいだのユニキャストは
-# N-1 スイッチの中で折り返すので、FortiGate (sw10) にも vxbr10 にも来ない。
+# 記録するのは、PRO DJ LINK (UDP 50000-50002) と ARP だけ。この Pod に届くのはブロードキャストと、この Pod 宛ての通信だけで、
+# rekordbox の PC と DJ 機器のあいだのユニキャストは、N-1 スイッチの中で折り返すので、FortiGate (sw10) にも vxbr10 にも来ない。
 #
 # rekordbox と plmux のあいだのユニキャストは、plmux の Pod のネットワークの中で見る (Pod に debug コンテナを足す):
 #   echo '{"securityContext":{"runAsUser":0}}' > root.json
@@ -13,7 +12,7 @@
 #     -- tcpdump -i dj -n -s 0 -U -w - > plmux-dj.pcap
 #   (debug コンテナは Pod を作り直すまで残る。tcpdump を止めれば何もしない)
 #
-# pcap は PVC plmux-capture に、100MB × 20 個を上書きしながら置く (dj.pcap00 から dj.pcap19)。取り出すとき:
+# pcap は PVC plmux-capture に、dj-<起動した日時 (UTC)>.pcap0 から順に置く。取り出すとき:
 #   kubectl -n plmux cp "$(kubectl -n plmux get pod -l app=plmux-capture -o name | cut -d/ -f2)":/pcap ./pcap
 # tcpdump は、パケットを受けるだけで、DJ ネットワークには何も送らない (IP は DHCP で取る)。
 apiVersion: apps/v1
@@ -41,10 +40,17 @@ spec:
       - name: tcpdump
         image: docker.io/nicolaka/netshoot:v0.13
         imagePullPolicy: IfNotPresent
+        # 起動するたびに別の名前で書く (再起動で前の記録を上書きしない)。前回までの記録は新しい 10 個 (約 1GB) だけ残し、
+        # 今回の記録も 100MB × 10 個を上書きしながら使うので、合わせて約 2GB に収まる。
         # -Z は付けない。このイメージの tcpdump は既定で root のまま動く。-Z root でもユーザーを切り替えようとして、
         # CAP_SETGID がないので "Couldn't change to 'root'" で止まる
-        command: ["tcpdump", "-i", "dj", "-n", "-s", "0", "-U",
-                  "-C", "100", "-W", "20", "-w", "/pcap/dj.pcap"]
+        command: ["sh", "-c"]
+        args:
+        - |
+          find /pcap -name 'dj-*' -size -2k -delete   # 空の記録。再起動が続いたときに、中身のある記録を押し出さないようにする
+          ls -1t /pcap/dj-* 2>/dev/null | tail -n +11 | while read -r f; do rm -f "$f"; done
+          exec tcpdump -i dj -n -s 0 -U -C 100 -W 10 -w "/pcap/dj-$(date +%Y%m%d-%H%M%S).pcap" \
+            'udp portrange 50000-50002 or arp'
         resources:
           requests:
             cpu: 20m
