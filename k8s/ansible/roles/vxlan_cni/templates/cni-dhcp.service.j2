@@ -9,6 +9,8 @@ Wants=network-online.target
 ExecStartPre=/bin/mkdir -p /run/cni
 ExecStartPre=/bin/rm -f /run/cni/dhcp.sock
 ExecStart=/opt/cni/bin/dhcp daemon
+# デーモンはリースをメモリにだけ持つ。再起動の後に、動いている Pod のリースを取り直す (失敗してもデーモンは動かす)。
+ExecStartPost=-/opt/cni/bin/vxlan restore
 Restart=always
 RestartSec=5
 
