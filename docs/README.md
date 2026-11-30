@@ -40,7 +40,7 @@ $ npm run serve    # build/ をローカル配信 (-- --port 3000)
 ```
 
 ## Deployment
-Cloudflare Workers(Static Assets)でホストされており、push 時に自動でビルド・デプロイされます。
+Cloudflare Workers(Static Assets)でホストされており、`main` への push 時に自動でビルド・デプロイされます。
 
 ## MCP
 `https://network.technotut.net/mcp` で、このドキュメントを MCP サーバ(Streamable HTTP・認証なし・読み取り専用)として公開しています。
