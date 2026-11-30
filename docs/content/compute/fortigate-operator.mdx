@@ -137,7 +137,7 @@ FortiGate は上から順にポリシーを評価します。新規のポリシ�
 | 項目 | 内容 |
 |---|---|
 | Application | `k8s/manifest/apps/fortigate-operator.yaml`。`syncPolicy` は `automated` (`prune: false`、`selfHeal: true`)、`ServerSideApply=true` |
-| 本体 | `k8s/manifest/fortigate-operator` の kustomization が、リポジトリ `TechnoTUT/fortigate-operator` の `config/default` をリリース (`ref=v0.2.0`) で取込む。イメージのタグも同じリリース (`0.2.0`) に固定し、環境変数のみ上書き |
+| 本体 | `k8s/manifest/fortigate-operator` の kustomization が、リポジトリ `TechnoTUT/fortigate-operator` の `config/default` をリリース (`ref=v0.2.1`) で取込む。イメージのタグも同じリリース (`0.2.1`) に固定し、環境変数のみ上書き |
 | API キー | Ansible の `fortigate-operator.yml` が Secret `fortigate-operator` を作成。Ansible Vault の `vault_fortigate_operator_token` に保管 |
 | namespace | `fortigate-operator` (`fortigate_operator_namespace`) |
 
