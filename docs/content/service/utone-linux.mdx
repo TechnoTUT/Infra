@@ -120,7 +120,7 @@ flowchart LR
 
 ### 書き込み
 
-1. [Releases](https://github.com/TechnoTUT/utone-linux-releases/releases) (メンバーのみ) からイメージをダウンロードするか、[ビルド](#イメージのビルド)します。
+1. 次のファイルを用意します。[ビルド](#イメージのビルド)すると作成できます (`make build` のあと `make release`)。
 
    | ファイル | 用途 |
    | :--- | :--- |
@@ -350,7 +350,7 @@ make build
 | `make release` | 配布用のファイルを `out/release` に作成 |
 | `make clean` | ビルド結果を削除 (キャッシュも消すときは `make purge`) |
 
-`v*` のタグを push すると、GitHub Actions がビルドと起動テストを行い、Releases に公開します。イメージには NDI ランタイムが含まれるため、リポジトリのソースは公開していますが、イメージは公開していません。
+`v*` のタグを push すると、GitHub Actions がビルドと起動テストを行い、配布用のファイルを作成します。イメージには NDI ランタイムが含まれるため、リポジトリのソースは公開していますが、イメージは公開していません。
 
 ## トラブルシューティング
 
