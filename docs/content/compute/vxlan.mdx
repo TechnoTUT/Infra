@@ -130,7 +130,7 @@ Ansible の次のロールが導入を担当します。変数は `k8s/ansible/i
 | 変数 | 既定値 | 意味 |
 |---|---|---|
 | `vxlan_cni_enabled` | `true` | ロールと NAD の有効化 |
-| `vxlan_cni_version` | `v0.2.1` | プラグインの版数。`vxlan_cni_sha256` と同時に更新する |
+| `vxlan_cni_version` | `v0.3.0` | プラグインの版数。`vxlan_cni_sha256` と同時に更新する |
 | `vxlan_cni_remote` | `192.168.99.129` | FortiGate 側の VTEP。nas は `192.168.98.1` |
 | `vxlan_cni_vni_offset` | `0` | VNI = VLAN ID + 本値。nas は `10000` |
 | `vxlan_cni_allowed_vlans` | `[10, 20, 30, 40, 42, 43, 44, 45]` | Pod が選択可能な VLAN。FortiGate に VXLAN と software switch を作成済みの VLAN だけを入れる。空の場合は NAD を非配置 |
