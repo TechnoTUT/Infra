@@ -38,7 +38,7 @@ spec:
                   app: plmux
       containers:
       - name: carabiner
-        image: ghcr.io/technotut/plmux:0.2.0      # plmux と同じタグにする
+        image: ghcr.io/technotut/plmux:0.2.1      # plmux と同じタグにする
         imagePullPolicy: IfNotPresent
         args: ["carabiner"]
         env:
