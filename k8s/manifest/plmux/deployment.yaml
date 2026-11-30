@@ -31,7 +31,7 @@ spec:
       - name: plmux
         # TechnoTUT/plmux のタグ (v を除く) を GitHub Actions がビルドして置く (public)。
         # WAN が不安定なので、ノードにあるイメージを使う。更新するときはタグを変える。
-        image: ghcr.io/technotut/plmux:0.2.1
+        image: ghcr.io/technotut/plmux:0.2.2
         imagePullPolicy: IfNotPresent
         envFrom:
         - configMapRef:
