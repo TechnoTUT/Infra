@@ -34,7 +34,7 @@ NDIを使う機器は、AVネットワーク ([VLAN 20](/network/l2#vlan-一覧)
 </Admonition>
 
 ### utone-linuxの場合
-utone-linuxは、標準でNDIの送受信機能を搭載しています。またLive環境で動作するため、OSのインストールは不要です。\
+utone-linuxは、標準でNDIの送受信機能を搭載しています。USBメモリなどに書き込んで起動するだけで使えるため、OSのインストールは不要です。\
 キャプチャーボードと組み合わせて HDMI → NDI、ディスプレイと組み合わせて NDI → HDMI の変換ができます。使用方法は [utone-linux](/service/utone-linux) を参照してください。
 
 ### Resolume Avenueの場合
@@ -91,7 +91,7 @@ TechnoTUT Networkでは、コンテナ基盤上でNDI Discovery Serverを提供�
 ### 各機器への設定
 
 #### utone-linuxの場合
-utone-linuxでは、予めNDI Discovery ServerのIPアドレスが設定されています。設定は不要です。
+utone-linuxでは、予めNDI Discovery ServerのIPアドレスが設定されています。設定は不要です。ただし、v26.11.4以前のイメージには古いアドレスが設定されているため、`~/.ndi/ndi-config.v1.json` の `networks.discovery` を `10.12.230.254` に書き換えてください。
 
 #### Windows/Macの場合
 [NDI Tools](https://ndi.video/tools/)をインストールし、`NDI Access Manager` を起動します。`Advanced` タブの `Discovery Server` に `10.12.230.254` を入力して保存します。

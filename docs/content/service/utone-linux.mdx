@@ -3,7 +3,9 @@ title: utone-linux
 sidebar_position: 10
 ---
 
-[utone-linux](https://github.com/TechnoTUT/utone-linux) は、The Utopia Tone の会場ネットワークの末端 (エッジ) に置く端末向けの Linux です。HDMI と NDI を相互に変換する IP ゲートウェイのほか、入口のフライヤー表示、NDI をブースディスプレイ用に変換する IP-IP の映像変換、照明制御ソフトウェアの実行も担います。Debian Live をもとにしており、DVD や USB メモリから起動するだけで使えます。OS のインストールは不要です。
+[utone-linux](https://github.com/TechnoTUT/utone-linux) は、The Utopia Tone の会場ネットワークの末端 (エッジ) に置く端末向けの Linux です。HDMI と NDI を相互に変換する IP ゲートウェイのほか、入口のフライヤー表示、NDI をブースディスプレイ用に変換する IP-IP の映像変換、照明制御ソフトウェアの実行も担います。Debian (trixie) の最小構成のイメージで、USB メモリや SSD に書き込んで起動するだけで使えます。OS のインストールは不要です。
+
+デスクトップ環境はなく、各アプリはディスプレイに直接 (KMS/DRM) 描画します。ルートファイルシステムは読み取り専用で、設定は専用のパーティション (`utone-data`) に保存します。
 
 次の 3 つのツールを同梱しています。
 
@@ -102,7 +104,7 @@ flowchart LR
     end
     FG["FortiGate<br/>ゲートウェイ / DHCP / DNS<br/>*.svc.technotut.net"]
 
-    TX -- "NDI (mDNS + マルチキャスト)" --> RX
+    TX -- "NDI (マルチキャスト)" --> RX
     VJ -- NDI --> BTH
     VJ -- "NDI (色連動) / Ableton Link" --> DMX
     BTH -- "UDP H.264<br/>8554〜" --> FG --> D1
@@ -114,18 +116,73 @@ flowchart LR
 
 ## 準備
 
-1. [Releases](https://github.com/TechnoTUT/utone-linux/releases) から ISO イメージをダウンロードします。
-2. DVD に書き込むか、[Rufus](https://rufus.ie/) などで USB メモリに書き込みます。
-   - 再起動後も設定を残したい場合は、Rufus で永続ストレージ (persistence) のサイズを指定します。多くの場合 1GB で足ります。
-   - NDI 送信やサイネージを使う場合は、永続ストレージを設定しておくことを推奨します。
-3. PC に挿して起動すると Live 環境が立ち上がります。
-4. LAN ケーブルを、役割に合った VLAN のポートに接続します (NDI・ブースディスプレイは AV (VLAN 20)、フライヤー表示は ENT (VLAN 42))。ログイン時に、DHCP で取得した IP アドレスが表示されます。
+対象は UEFI の x86-64 の PC です。セキュアブートは無効にします。
 
-ホスト名の初期値は `debian` です。NDI の送信名はホスト名から決まるため、複数台を使う場合はホスト名を変更します。
+### 書き込み
+
+1. 次のファイルを用意します。[ビルド](#イメージのビルド)すると作成できます (`make build` のあと `make release`)。
+
+   | ファイル | 用途 |
+   | :--- | :--- |
+   | `utone-linux.img.xz` | USB メモリ・SSD 用。通常はこちらを使う。設定を保存する `utone-data` パーティション (1GiB) を含む |
+   | `utone-linux.img.bmap` | `bmaptool` で速く書き込むための情報 |
+   | `utone-linux.iso` | DVD、または動作確認用。設定は再起動で消える |
+   | `utone-linux.qcow2` | 仮想マシン用。UEFI のファームウェア (OVMF) が必要 |
+
+2. `utone-linux.img.xz` を USB メモリなどの**ディスク全体**に書き込みます。展開は不要です。書き込み先のデータは全て消えます。
+   - Windows / Mac: [balenaEtcher](https://etcher.balena.io/) か [Rufus](https://rufus.ie/) でファイルを選びます。Rufus の永続ストレージの設定は使いません。
+   - Linux: 書き込み先 (`/dev/sdX`) を `lsblk` で確認してから、次のどちらかを実行します。
+
+```bash
+# bmaptool があれば速い
+sudo bmaptool copy --bmap utone-linux.img.bmap utone-linux.img.xz /dev/sdX
+
+# bmaptool がないとき
+xz -dc utone-linux.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+```
+
+### 起動とログイン
+
+1. LAN ケーブルを、役割に合った VLAN のポートに接続します (NDI・ブースディスプレイは AV (VLAN 20)、フライヤー表示は ENT (VLAN 42))。
+2. PC に挿して電源を入れ、UEFI のブートメニューから選びます。
+3. ユーザー `utone` でログインします。初期状態ではパスワードがなく、`sudo` もパスワードなしで使えます。ログイン時に、DHCP で取得した IP アドレスが表示されます。
+4. SSH でも同じユーザーでログインできます (`ssh utone@<IPアドレス>`)。
+
+<Admonition type="warning">
+
+パスワードがないため、端末に届くネットワークにいる人は、誰でもログインして `sudo` を使えます。会場のネットワークにつなぐ前に、`passwd` でパスワードを設定してください。
+
+</Admonition>
+
+### ホスト名
+
+ホスト名は、起動時に `utone-` と有線 LAN の MAC アドレスの下位 6 桁 (例: `utone-a1b2c3`) になります。端末ごとに異なるため、複数台を使うときも変更は不要です。NDI の送信名や [moipctl](/service/moipctl) の端末の `id` に使われます。
+
+別の名前にするときは、重複しない名前を設定します。以後はその名前を使います。
 
 ```bash
 sudo hostnamectl set-hostname <新しいホスト名>
 ```
+
+### 設定の保存
+
+`/etc`・`/home`・`/var/lib` への変更は `utone-data` パーティションに保存され、再起動後も残ります。パスワード、ホスト名、`nmtui` で設定したネットワーク、`/etc/default/*` の編集、サービスの有効化、サイネージの画像、各アプリの設定が対象です。
+
+- 初期状態に戻すには、`sudo rm -rf /data/overlay` を実行して再起動します。
+- ISO から起動したときは保存先がないため、設定は再起動で消えます。ラベルが `utone-data` の ext4 パーティションがあるディスクをつないでおくと、そこに保存されます。
+
+## サービスの使い方
+
+各機能は systemd のシステムサービスとして動きます。初期状態では全て無効です。設定を `/etc/default/<サービス名>` で変え、有効にします。
+
+```bash
+sudo vi /etc/default/moip-rx           # 設定を編集
+sudo systemctl enable --now moip-rx    # 起動し、次回から自動で起動
+sudo systemctl restart moip-rx         # 起動後に設定を変えたとき
+sudo journalctl -u moip-rx -f          # ログを見る
+```
+
+ディスプレイに描画するもの (`moip-rx`、`moip-web` からの受信・マルチビュー・サイネージ、`dmxctl`) は、同時に 1 つだけ使えます。
 
 ## NDI
 
@@ -139,20 +196,16 @@ nrx
 
 ソース名を省略すると、ネットワーク上の NDI ソースを検出して対話的に選択できます。
 
-起動時に自動で受信するには、`~/.config/systemd/user/ndi-rx.service` の `__SOURCE_NAME__` を受信したいソース名に書き換えてから、サービスを有効にします。
+ソース名を指定するときは `nrx -s "<ソース名>"` です。見つかっているソースの一覧は `moip discover` で表示できます。
+
+起動時に自動で受信するには、`/etc/default/moip-rx` の `MOIP_RX_SOURCE` を受信したいソース名に書き換えてから、サービスを有効にします。
 
 ```bash
-vim ~/.config/systemd/user/ndi-rx.service
-systemctl --user enable --now ndi-rx.service
+sudo vi /etc/default/moip-rx
+sudo systemctl enable --now moip-rx
 ```
 
-`ndi-rx.service` は `kmsdrm` ドライバを使い、デスクトップのコンポジタを通さずディスプレイに直接描画します (1〜2 フレーム遅延が減ります)。この場合、次の条件があります。
-
-- そのディスプレイでデスクトップセッションが動いていないこと。`sudo systemctl set-default multi-user.target` で GUI なしで起動できます。
-- ユーザが `video` と `input` グループに属していること: `sudo usermod -aG video,input $USER`
-- 出力は常にフルスクリーンです。
-
-デスクトップのコンポジタを使う場合は、`ExecStart` 行から `--video-driver kmsdrm` を削除します。
+映像は KMS/DRM でディスプレイに直接、常にフルスクリーンで描画されます。
 
 ### 送信 (TX)
 
@@ -162,11 +215,13 @@ systemctl --user enable --now ndi-rx.service
 ntx
 ```
 
-`<ホスト名> (TX)` という名前で送信されます。送信名・解像度・フレームレートなどを変更するには、`~/.config/systemd/user/ndi-tx.service` を編集してサービスを有効にします (初期値は 1280×720, 60fps, 音声なし)。引数の一覧は `ntx --help` で確認できます。
+`<ホスト名> (TX)` という名前で送信されます。引数の一覧は `ntx --help`、キャプチャーデバイスの一覧は `moip devices` で確認できます。`ntx -d -1` とすると、キャプチャーボードなしでカラーバーを送信できます (疎通の確認用)。
+
+起動時に自動で送信するには、`/etc/default/moip-tx` で送信名 (`MOIP_TX_NAME`) や解像度・フレームレートなど (`MOIP_TX_ARGS`) を設定し、サービスを有効にします (初期値は 1280×720, 60fps, 音声なし)。
 
 ```bash
-vim ~/.config/systemd/user/ndi-tx.service
-systemctl --user enable --now ndi-tx.service
+sudo vi /etc/default/moip-tx
+sudo systemctl enable --now moip-tx
 ```
 
 ### ネットワーク設定
@@ -181,25 +236,28 @@ NDI の設定は `~/.ndi/ndi-config.v1.json` にあり、網内向けに次の�
 | `tcp.recv` | 無効 | TCP での受信は使わない |
 | `groups` | `public` | 送受信グループ |
 
-mDNS のために `avahi-daemon` も同梱しています。
+- Discovery Server に届かないネットワークでは、ソースが見つかりません。AV 以外で NDI を使うときは、`networks.discovery` を空 (`""`) にすると mDNS で検出します。送信側と受信側の両方で変更し、サービスを再起動します。
+- 複数のネットワークにつなぐと、マルチキャストの映像がデフォルトルート側に出て、AV に届かないことがあります。NDI の送信に使う端末は、AV だけに接続します。
+
+mDNS のために `avahi-daemon` も同梱しています。`moip-web` は、[moipctl](/service/moipctl) が端末を見つけられるように、mDNS で自分を広報します。
 
 ## サイネージ
 
 入口のフライヤー表示に使う機能です。moip-toolkit の Web GUI から画像をアップロードすると、接続したディスプレイにフルスクリーンで表示します。
 
 ```bash
-systemctl --user enable --now ndi-web.service
+sudo systemctl enable --now moip-web
 ```
 
-ブラウザで `http://<IPアドレス>:8000/` を開きます。同じ Web UI から、NDI ソースの検出、受信 (RX) の切り替え、送信 (TX) の開始・停止もできます。API ドキュメントは `http://<IPアドレス>:8000/docs` です。再起動後も有効にしておくには永続ストレージを使います。
+ブラウザで `http://<IPアドレス>:8000/` を開きます。同じ Web UI から、NDI ソースの検出、受信 (RX) の切り替え、マルチビュー、送信 (TX) の開始・停止もできます。アップロードした画像は `/var/lib/moip-toolkit/signage` に保存されます。
 
 コマンドラインから直接表示することもできます。
 
 ```bash
-/opt/moip-toolkit/.venv/bin/python /opt/moip-toolkit/main.py signage -i /path/to/image.png --fullscreen
+moip signage /path/to/image.png
 ```
 
-`-i` を省略すると、Web UI から最後にアップロードした画像を表示します。GUI のないコンソール (TTY) では `--framebuffer` を付けると、Linux のフレームバッファに直接描画します (root 権限が必要な場合があります)。
+KMS/DRM を使えない環境では、`--framebuffer` を付けると Linux のフレームバッファに直接描画します (root 権限が必要な場合があります)。
 
 ## ブースディスプレイ
 
@@ -212,7 +270,7 @@ bth
 自動で起動するには、サービスを有効にします。
 
 ```bash
-systemctl --user enable --now booth.service
+sudo systemctl enable --now booth
 ```
 
 ブラウザで `http://<IPアドレス>:8080/` を開くと Web GUI を使えます。プレビュー、ディスプレイの接続状態 (FPS、ビットレート、ドロップ率)、入力の切り替えを確認・操作できます。
@@ -233,68 +291,71 @@ flowchart LR
 ```
 
 - コントローラは NDI を受信するため AV (VLAN 20) に置き、ディスプレイは LDISP (VLAN 43) に置きます。
-- ディスプレイの IP アドレス・ポート・切り出し位置は `/opt/booth-display/config.yaml` で設定します。初期値は全て `127.0.0.1` (ポート `8554` 〜 `8556`) なので、実際のディスプレイのアドレスに書き換えます。Web GUI の設定画面からも変更できます。
+- ディスプレイの IP アドレス・ポート・切り出し位置は `/var/lib/booth-display/config.yaml` で設定します (`booth` サービスの場合。初回の起動時に作られます。`bth` コマンドは `~/.config/booth-display/config.yaml` を使います)。初期値は全て `127.0.0.1` (ポート `8554` 〜 `8556`) なので、実際のディスプレイのアドレスに書き換えます。Web GUI の設定画面からも変更できます。
 - `config.yaml` にディスプレイのアドレスを書くため、ディスプレイの IP アドレスは固定します。
-- Intel GPU の VA-API (`h264_vaapi`) があればハードウェアでエンコードし、なければ `libx264` に切り替わります。
-- NDI 入力には NDI SDK のランタイム (`libndi.so.6`) を使います。ISO のビルド時に `/usr/local/lib` にインストールされます。
+- Intel GPU の VA-API があればハードウェアでエンコードし、なければ `libx264` に切り替わります。
+- NDI 入力には NDI SDK のランタイム (`libndi.so.6`) を使います。イメージのビルド時に `/usr/local/lib` にインストールされます。
 
 詳細は [booth-display の README](https://github.com/TechnoTUT/booth-display) を参照してください。
 
 ## 照明制御 (dmxctl)
 
-[dmxctl](https://github.com/TechnoTUT/dmxctl) は、デスクトップ環境なしでディスプレイに直接描画する KMS/DRM 版 (`dmxctl-kmsdrm`) として同梱されています。コンソール (TTY) または SSH から実行すると、接続されたディスプレイにフルスクリーンで UI が表示されます。
+[dmxctl](https://github.com/TechnoTUT/dmxctl) は、KMS/DRM でディスプレイに直接描画します。コンソール (TTY) または SSH から実行すると、接続されたディスプレイにフルスクリーンで UI が表示されます。
 
 ```bash
-dmxctl-kmsdrm
+dmxctl kmsdrm
 ```
 
-起動時に自動で立ち上げる場合は、ユーザサービスを有効にします。
+起動時に自動で立ち上げる場合は、サービスを有効にします。
 
 ```bash
-systemctl --user enable --now dmxctl.service
+sudo systemctl enable --now dmxctl
 ```
 
 - 終了するときは `Ctrl+Q` またはメニューの `File → Quit` を使います（停止前にレーザー消灯・ディマー 0 の安全値を送信します）。
 - 別のアプリ（例: `nrx`）がディスプレイを使用している間は起動できません。
-- Live ユーザーは `video`・`input`・`dialout` グループに所属しているため、ディスプレイ・キーボード/マウス・USB-DMX (`/dev/ttyUSB0`) を追加設定なしで利用できます。
-- 設定は `~/.config/dmxctl/` に保存されます。再起動後も設定を残す場合は、永続ストレージ (persistence) を設定してください。
-- UI の表示倍率は `DMXCTL_SCALE=1.5 dmxctl-kmsdrm` のように環境変数で変更できます。
+- ユーザー `utone` は `video`・`input`・`dialout` グループに所属しているため、ディスプレイ・キーボード/マウス・USB-DMX (`/dev/ttyUSB0`) を追加設定なしで利用できます。
+- 設定は `~/.config/dmxctl/` に保存されます。
+- UI の表示倍率は `DMXCTL_SCALE=1.5 dmxctl kmsdrm` のように環境変数で変更できます。
+- Ableton Link を使うには [Carabiner](https://github.com/Deep-Symmetry/carabiner) が必要です。イメージには含まれないため、`dmxctl carabiner install` で導入します。
 
 詳細は [dmxctl の README](https://github.com/TechnoTUT/dmxctl) を参照してください。
 
 ## コマンドとサービスの一覧
 
-| コマンド | systemd ユーザサービス | 内容 | ポート |
-| :--- | :--- | :--- | :--- |
-| `nrx` | `ndi-rx.service` | NDI 受信 | — |
-| `ntx` | `ndi-tx.service` | NDI 送信 | NDI (TCP/UDP 5959〜) |
-| `nweb` | `ndi-web.service` | moip-toolkit の Web UI・API (サイネージ) | TCP 8000 |
-| `bth` | `booth.service` | booth-display コントローラ | TCP 8080 (Web GUI)、UDP 8554〜 (送信) |
-| `dmxctl-kmsdrm` | `dmxctl.service` | 照明制御 (KMS/DRM) | — (USB-DMX / Art-Net / OSC / Ableton Link) |
+| コマンド | サービス | 内容 | ポート | サービスの設定 |
+| :--- | :--- | :--- | :--- | :--- |
+| `nrx` | `moip-rx` | NDI 受信 | — | `/etc/default/moip-rx` |
+| `ntx` | `moip-tx` | NDI 送信 | NDI (TCP/UDP 5959〜) | `/etc/default/moip-tx` |
+| `nweb` | `moip-web` | moip-toolkit の Web UI・API (受信、マルチビュー、サイネージ) | TCP 8000 | `/etc/default/moip-web` |
+| `bth` | `booth` | booth-display コントローラ | TCP 8080 (Web GUI)、UDP 8554〜 (送信) | `/var/lib/booth-display/config.yaml` |
+| `dmxctl kmsdrm` | `dmxctl` | 照明制御 (KMS/DRM) | — (USB-DMX / Art-Net / OSC / Ableton Link) | `~/.config/dmxctl/` |
 
-サービスのファイルは `~/.config/systemd/user/` にあります。
+## イメージのビルド
 
-## ISO のビルド
-
-[live-build](https://wiki.debian.org/DebianLive) でビルドします。Dev Container を使うのが簡単です (Docker か Podman が必要)。
-
-1. VS Code でリポジトリを開き、`Dev Containers: Reopen in Container` を実行します。
-2. コンテナ内で `make build` を実行します。
-
-Debian (WSL2 でも可) で直接ビルドする場合は、`live-build` と `make` をインストールし、サブモジュールごとクローンします。
+ビルドはコンテナの中で行います。podman (または docker) と `make`・`git` があれば、ホストの OS は問いません (Windows では WSL2 を使います)。
 
 ```bash
-sudo apt install live-build make
 git clone https://github.com/TechnoTUT/utone-linux.git --recursive
 cd utone-linux
 make build
 ```
 
-`work/utone-linux-amd64.hybrid.iso` が生成されます。`make clean` でビルド成果物を削除します。
+`out/` に `utone-linux.img`、`utone-linux.img.bmap`、`utone-linux.iso` ができます。初回は 15 分程度、2 回目以降でアプリに変更がなければ 6 分程度です。ビルドすると、NDI SDK のライセンスに同意したことになります。
+
+| コマンド | 内容 |
+| :--- | :--- |
+| `make test` | イメージと ISO を QEMU で起動し、ログイン画面まで進むことを確認 |
+| `make qcow2` | 仮想マシン用の qcow2 に変換 |
+| `make release` | 配布用のファイルを `out/release` に作成 |
+| `make clean` | ビルド結果を削除 (キャッシュも消すときは `make purge`) |
+
+`v*` のタグを push すると、GitHub Actions がビルドと起動テストを行い、配布用のファイルを作成します。イメージには NDI ランタイムが含まれるため、リポジトリのソースは公開していますが、イメージは公開していません。
 
 ## トラブルシューティング
 
-- **NDI ソースが見つからない**: 送信側と受信側が同じ VLAN (AV) にあるか確認します。マルチキャストで送信した映像が届かない場合は、IGMP Snooping の Querier (AV では N-1) が動いているか確認します。詳しくは [NDI](/service/ndi) を参照してください。
+- **NDI ソースが見つからない**: 送信側と受信側が同じ VLAN (AV) にあり、Discovery Server (`10.12.230.254`) に届くか確認します。v26.11.4 以前のイメージには古いアドレス (`10.11.230.254`) が設定されているため、`~/.ndi/ndi-config.v1.json` を書き換えるか、新しいイメージを使います。マルチキャストで送信した映像が届かない場合は、IGMP Snooping の Querier (AV では N-1) が動いているか確認します。詳しくは [NDI](/service/ndi) を参照してください。
+- **NDI ソースは見つかるが、映像が映らない**: 端末が AV 以外のネットワークにもつながっていないか確認します ([ネットワーク設定](#ネットワーク設定))。
 - **IP アドレスが取得できない**: 接続したポートが AV (VLAN 20) または ENT (VLAN 42) か確認します。LBAR (VLAN 30) と SV (VLAN 100) では DHCP を提供していません。
 - **ブースディスプレイに映らない**: Web GUI でディスプレイの接続状態を確認し、`config.yaml` のアドレスとポートがディスプレイ側の設定と合っているか確認します。
 - **`*.svc.technotut.net` が引けない**: DHCP で配られた DNS サーバ (FortiGate) を使っているか確認します。
