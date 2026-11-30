@@ -186,6 +186,9 @@ Pod には、Cilium の `eth0` に加えて `net1` が付与されます。
 
 DHCP 応答に含まれる既定経路は破棄します。Pod の既定経路は、従来どおり Cilium の `eth0` です。
 
+### cni-dhcp の再起動
+`dhcp` プラグインのデーモンは、リースをメモリにだけ保持します。再起動しても動いている Pod のリースを更新し続けるため、`vxlan` プラグインが接続を `/run/vxlan-cni/leases` に記録し、`cni-dhcp.service` の起動後に `vxlan restore` がリースを取り直します。FortiGate が別の IP アドレスを返した場合は、ログに `recreate the pod` と出るので、その Pod を作り直します。
+
 ### MTU
 MTU は 1450 です。VXLAN の付加情報 50 バイトを差し引いた値です。
 
