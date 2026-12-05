@@ -1,0 +1,20 @@
+---
+title: シークレットの読み取り禁止
+sidebar_position: 6
+---
+
+`.env`・鍵・認証情報をエージェントに読ませない設定を、`npm run setup` と init-project が書き込みます。対象は `.env`・`.env.*`・`*.pem`・`*.key`・SSH 鍵・`.npmrc`・`~/.ssh/`・`~/.aws/`・gh のトークンなどです。
+
+| ツール | 設定方法 |
+| --- | --- |
+| Claude Code | `~/.claude/settings.json` とプロジェクトの `.claude/settings.json` の `permissions.deny` に追記 |
+| Antigravity | `~/.gemini/antigravity-cli/settings.json` の `permissions.deny` に追記 |
+| Codex | 自動では設定しない。権限プロファイルで設定できるが、サンドボックス全体の挙動が変わるため各自で判断する |
+| Copilot | 自動では設定しない。GitHub の content exclusion で除外できる |
+
+- `.env.example` も読み込み不可\
+  `.env.*` を禁止しているためです。必要な変数名は AGENTS.md や README に記載します。
+
+<Admonition type="warning" title="設定は完全ではない">
+スクリプトによるファイルの読み込みや `grep -r` などは防げない場合があります。シークレットはリポジトリに配置しません。
+</Admonition>

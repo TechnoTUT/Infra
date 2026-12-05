@@ -1,0 +1,71 @@
+---
+title: プロジェクトへの導入
+sidebar_position: 3
+---
+
+開発するリポジトリごとに init-project を実行します。AGENTS.md の雛形と PR・issue のテンプレートを配置し、リポジトリの種類に応じた設定を書き込みます。
+
+```sh
+node <skills のパス>/scripts/init-project.mjs <プロジェクトのパス>
+```
+
+既存のファイルは上書きせず、2回実行しても結果は変わりません。
+
+## リポジトリの種類
+
+remote の URL で種類を判定します。
+
+| remote | 共通のスキル・MCP | サークル固有のスキル・MCP | チーム |
+| --- | --- | --- | --- |
+| `TechnoTUT/*` | 使用 | プロジェクト単位で使用 | なし |
+| `mikawa-pbl/pbl-app-*` | 使用 | 不使用 | あり |
+| その他 | 使用 | 不使用 | なし |
+
+## 通常のリポジトリ
+
+| 配置するもの | 内容 |
+| --- | --- |
+| `AGENTS.md` | エージェント向けの入口。`<...>` の部分をプロジェクトに合わせて編集し、commit する |
+| `.github/PULL_REQUEST_TEMPLATE.md`・`.github/ISSUE_TEMPLATE/` | PR 本文・バグ報告・機能要望のテンプレート |
+| `.gitignore` | Playwright の出力先 `.playwright-mcp/` を追記 |
+| `.claude/settings.json` | シークレットの読み取り禁止。commit すると全メンバーに適用 |
+
+- AGENTS.md の役割\
+  毎回守る制約と、どの場面でどのスキルを読むかの表のみを記載します。手順の詳細はスキルに分けることで、エージェントが読み込む量を減らします。
+- CLAUDE.md は作成しない\
+  Claude Code・Copilot・Codex・Antigravity はいずれも `AGENTS.md` を読み込みます。既に `CLAUDE.md` がある場合は、`@AGENTS.md` の1行を追加するよう案内を表示します。
+
+## TechnoTUT のリポジトリ
+
+通常のリポジトリの処理に加えて、サークル固有の設定をそのリポジトリの中に書き込みます。ユーザー全体の設定には追加しないため、他のリポジトリでは無効のままです。
+
+| 書き込み先 | 対象のツール | 内容 |
+| --- | --- | --- |
+| `.claude/settings.json` | Claude Code | プラグイン technotut-dev と Cloudflare 公式のプラグイン |
+| `.vscode/mcp.json` | VS Code Copilot | technotut-network-docs・Cloudflare の MCP |
+| `.codex/config.toml` | Codex | 同上 |
+| `.agents/mcp_config.json` | Antigravity | 同上 |
+
+- technotut-network-docs\
+  このドキュメントサイトの MCP です。詳細は [MCP](/service/mcp) を参照します。
+- Kubernetes の MCP は Claude Code 専用\
+  削除などの破壊的な操作と `Secret` の参照を無効化しています。接続先は `~/.kube/config` の現在のコンテキストのため、操作の前に確認します。
+- メンバーへの反映\
+  書き込んだファイルを commit すると、そのリポジトリを使う全メンバーに反映されます。
+
+## mikawa-pbl/pbl-app-*
+
+pbl-app はチーム単位のモノレポです。`--team` に `teams/` 内のフォルダ名を指定します。
+
+```sh
+node <skills のパス>/scripts/init-project.mjs . --team invtechno --team-label InvTechno
+```
+
+- チームの AGENTS.md\
+  `teams/<team>/AGENTS.md` が存在しない場合は、メンバー・役割・編集範囲・ブランチ規則の欄を持つ雛形を作成します。
+- ルートの AGENTS.md\
+  チームの AGENTS.md への案内のみを記載し、`.git/info/exclude` で Git の管理対象外にします。共通部分は変更しません。
+- Django の MCP\
+  django-ai-boost を `.mcp.json`・`.vscode/mcp.json`・`.codex/config.toml`・`.agents/mcp_config.json` に追加し、`.git/info/exclude` でローカル専用にします。Git で追跡されているファイルには書き込みません。起動には uv が必要です。
+- pbl-app 用の手順\
+  各スキルは、pbl-app では `references/pbl-app.md` も読み込みます。個人ブランチ → 日次集約ブランチ → main の運用や、`[<Team>]` の接頭辞などを記載しています。
