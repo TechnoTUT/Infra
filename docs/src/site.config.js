@@ -12,6 +12,7 @@ export const site = {
     { id: 'network', label: 'Network' },
     { id: 'compute', label: 'Compute' },
     { id: 'service', label: 'Service' },
+    { id: 'skills', label: 'Skills' },
   ],
   footerLinks: [
     { label: 'Home', href: 'https://technotut.net' },

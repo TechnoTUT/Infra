@@ -1,0 +1,25 @@
+---
+title: スキルの追加・更新
+sidebar_position: 7
+---
+
+スキルや MCP を追加・変更する場合は、TechnoTUT/skills に PR を作成します。ファイルの役割と手順の詳細は、リポジトリの README に記載しています。
+
+| 変更の内容 | 編集するファイル |
+| --- | --- |
+| 共通のスキル | `skills/<名前>/SKILL.md`。pbl-app 用の手順は `references/pbl-app.md` |
+| サークル固有のスキル | `dev/skills/<名前>/SKILL.md` |
+| MCP サーバ | `servers.json`。変更後に `npm run generate` を実行し、生成された `.mcp.json` も commit する |
+| Claude Code のプラグイン | `plugins.json` |
+| 外部のスキル | `external-skills.json`。版はコミットの SHA で固定する |
+| シークレットの対象 | `secrets.json` |
+| AGENTS.md の雛形 | `templates/` |
+
+- スキルの書き方\
+  frontmatter の `name` をフォルダ名と一致させ、`description` に使う場面と使わない場面を書きます。本文は writing-style に従い、毎回必要な制約と特定の作業の詳細を分けます。
+- 外部のスキルの更新\
+  上流の差分を確認してから版を更新します。スキルはエージェントへの指示とスクリプトを含むため、自動では更新しません。
+- push 前の検証\
+  `npm run check` と `npm test` を実行します。CI は Ubuntu・Windows・macOS で同じ検証を実行します。
+- 配信\
+  プラグインには版番号を付与せず、main への commit をそのまま更新として配信します。

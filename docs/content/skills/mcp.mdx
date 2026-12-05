@@ -1,0 +1,38 @@
+---
+title: MCP・言語サーバー
+sidebar_position: 5
+---
+
+## MCP サーバ
+
+| サーバ | 用途 | 有効な範囲 |
+| --- | --- | --- |
+| Context7 | ライブラリの最新のドキュメントを参照する | 全リポジトリ |
+| Playwright | ブラウザを操作して画面を確認する | 全リポジトリ |
+| technotut-network-docs | このドキュメントサイトを検索・参照する | TechnoTUT のリポジトリ |
+| Cloudflare | Cloudflare のドキュメントとアカウントの操作 | TechnoTUT のリポジトリ |
+| Kubernetes | クラスタの参照と操作。Claude Code 専用 | TechnoTUT のリポジトリ |
+| django | Django のモデル・URL・設定・マイグレーションを読み取り専用で参照する。[django-ai-boost](https://github.com/vintasoftware/django-ai-boost) を使用 | pbl-app |
+
+- Playwright の運用\
+  `--isolated --headless` で起動し、版を固定しています。合成データのみを使い、個人情報や認証情報は扱いません。操作後はブラウザを閉じます。出力先の `.playwright-mcp/` は Cookie を含む場合があるため、Git に含めません。
+- django の運用\
+  `uv run --with` で起動するため、pbl-app の依存関係は変更しません。設定の値はマスクされずに返るため、本番の環境変数を設定した環境では使用しません。
+- GitHub\
+  MCP は使用せず、`gh` で操作します。
+
+## 言語サーバー
+
+Claude Code の公式の言語サーバー用プラグインを使用します。エージェントが定義へのジャンプ・参照の検索・型エラーの取得を、言語サーバーで実行できるようになります。
+
+| 言語 | プラグイン | 本体の導入方法 |
+| --- | --- | --- |
+| Rust | rust-analyzer-lsp | `rustup component add rust-analyzer`。rustup がない場合は省略 |
+| Go | gopls-lsp | `go install golang.org/x/tools/gopls@latest`。Go がない場合は省略 |
+| TypeScript・JavaScript | typescript-lsp | `npm i -g typescript-language-server typescript` |
+| Python | pyright-lsp | `npm i -g pyright`。pbl-app の Django などで使用 |
+
+- 対象は Claude Code のみ\
+  VS Code の Copilot と Antigravity は、エディタの言語機能を使用します。
+- 後から言語を導入した場合\
+  Rust や Go を後から導入した場合は、`npm run setup` を再実行します。

@@ -1,0 +1,96 @@
+---
+title: 導入
+sidebar_position: 2
+---
+
+各自の端末に1回のみ実行します。Claude Code はプラグインで、その他のツールは `npm run setup` で導入します。Claude Code を使う場合も、言語サーバーと外部のスキルの導入に `npm run setup` を実行します。
+
+## 動作環境
+
+- Node.js 20 以上\
+  LTS 推奨
+- Git・GitHub CLI `gh`\
+  `gh auth login` で認証
+- Google Chrome\
+  Playwright MCP で使用
+- Rust の rustup・Go\
+  言語サーバーの導入に使用。未導入の言語は省略
+
+## Claude Code
+
+Claude Code で次のコマンドを実行します。
+
+```
+/plugin marketplace add TechnoTUT/skills
+/plugin install technotut@skills
+```
+
+ターミナルからは `claude plugin marketplace add TechnoTUT/skills` → `claude plugin install technotut@skills` で実行します。
+
+- 導入結果の確認\
+  `/mcp` で `plugin:technotut:context7` と `plugin:technotut:playwright` が `Connected` と表示されれば成功です。
+- 自動更新の有効化\
+  GitHub のマーケットプレイスは、既定では自動更新が無効です。`/plugin` → Marketplaces → `skills` を選択し、auto-update を有効にします。後述の `npm run setup` を実行した場合は、自動で有効化されます。
+
+## npm run setup
+
+リポジトリを clone して実行します。コマンドは Windows・macOS・Linux で共通です。
+
+```sh
+git clone https://github.com/TechnoTUT/skills.git
+cd skills
+npm install
+npm run setup -- --dry-run   # 変更内容の確認のみ
+npm run setup
+```
+
+設定フォルダが存在するツールを自動で選択し、次の内容を導入します。
+
+| ツール | 導入する内容 |
+| --- | --- |
+| Claude Code | プラグイン technotut・yomiyasu・言語サーバー用プラグイン、言語サーバー本体、外部のスキル、シークレットの読み取り禁止 |
+| VS Code Copilot・Copilot CLI | MCP サーバ。書き込み先は `~/.copilot/mcp-config.json` |
+| Codex | MCP サーバとスキル。書き込み先は `~/.codex/config.toml` と `~/.agents/skills/` |
+| Antigravity | MCP サーバ・スキル・シークレットの読み取り禁止。書き込み先は `~/.gemini/config/` |
+| 共通 | デザインシステム astryx の CLI とスキル |
+
+- 既存の設定の保持\
+  追加・更新するのは配布する項目のみです。各自が設定した API キーなどは引き継ぎます。書き込む前に `*.bak-<日時>` のバックアップを作成します。
+- sudo は不要\
+  npm のグローバルのインストール先に書き込み権限がない場合は、`~/.local` にインストールします。
+- PATH の設定\
+  `~/.local/bin` や Go の `~/go/bin` が PATH に含まれていない場合は、設定方法を表示します。表示された場合は、シェルの設定に追加します。
+
+<Admonition type="warning" title="フォルダの移動後は再実行">
+Playwright の起動に、clone したフォルダ内のファイルを使用します。フォルダを移動した場合は `npm run setup` を再実行します。
+</Admonition>
+
+## 更新
+
+- Claude Code\
+  プラグインの自動更新で反映されます。
+- その他のツール\
+  clone したフォルダで `git pull` を実行します。スキルが追加された場合は `npm run setup` も実行します。
+- 再実行時の動作\
+  2回目以降の実行では、変更のない設定ファイルとスキルは更新しません。
+
+## アンインストール
+
+```sh
+npm run setup -- --uninstall
+```
+
+Claude Code のプラグインは `/plugin` から削除します。
+
+## 動作確認
+
+```sh
+npm run smoke:playwright   # PASS と表示されれば成功
+```
+
+新しい端末で初めて導入した場合は、次の項目を確認して結果を共有します。Windows・macOS での確認は特に重要です。
+
+- [ ] `npm run setup` が成功し、各ツールの MCP 一覧に context7 と playwright が表示される
+- [ ] `npm run smoke:playwright` が PASS になる
+- [ ] Claude Code の `/mcp` に `plugin:technotut:*` が `Connected` と表示される
+- [ ] エージェントに「PR を作る前の確認をして」と依頼すると、pr-review の手順に従って動作する

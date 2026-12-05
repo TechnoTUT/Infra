@@ -1,0 +1,55 @@
+---
+title: Skills
+sidebar_label: 概要
+slug: /skills
+sidebar_position: 1
+---
+
+TechnoTUT の開発で使う AI エージェントの設定を、TechnoTUT/skills リポジトリで一括して配布しています。対象は Claude Code・VS Code の GitHub Copilot・Codex・Antigravity で、Windows・macOS・Linux に対応します。
+
+<RepoCard repo="TechnoTUT/skills" />
+
+## 配布するもの
+
+| 種類 | 内容 |
+| --- | --- |
+| スキル | PR レビュー・Git 運用・テスト・設計の記録・進捗報告・コード・文章・UI のスタイルなど。詳細は[スキルの使い方](/skills/usage) |
+| Model Context Protocol (MCP) サーバ | Context7・Playwright。TechnoTUT のリポジトリでは technotut-network-docs・Cloudflare・Kubernetes、pbl-app では Django も使用 |
+| 言語サーバー | Rust・Go・TypeScript・Python。Claude Code 専用 |
+| AGENTS.md の雛形 | プロジェクトに配置する、エージェント向けの入口 |
+| PR・issue のテンプレート | PR 本文・バグ報告・機能要望の雛形 |
+| シークレットの読み取り禁止 | `.env`・鍵・認証情報をエージェントに読ませない設定 |
+
+スキルとは、特定の作業の手順や規約をまとめた文書です。エージェントは作業の内容に応じて必要なスキルのみを読み込み、その手順に従って作業します。
+
+## 導入の流れ
+
+導入は、ユーザー単位の設定とプロジェクト単位の設定の2段階です。
+
+```mermaid
+flowchart LR
+  subgraph user["ユーザー単位: 1回のみ"]
+    plugin["Claude Code のプラグイン"]
+    setup["npm run setup"]
+  end
+  subgraph project["プロジェクト単位: リポジトリごと"]
+    init["init-project"]
+  end
+  user --> project
+```
+
+1. [導入](/skills/install)\
+   Claude Code のプラグインと `npm run setup` で、スキル・MCP・言語サーバーを各自の環境に導入します。
+2. [プロジェクトへの導入](/skills/project)\
+   開発するリポジトリで init-project を実行し、AGENTS.md の雛形と PR・issue のテンプレートを配置します。
+3. [スキルの使い方](/skills/usage)\
+   エージェントに作業を依頼すると、該当するスキルが自動で読み込まれます。
+
+## 方針
+
+- GitHub は `gh` で操作\
+  GitHub の MCP は使用せず、GitHub CLI を使用します。
+- サークル固有の設定は TechnoTUT のリポジトリのみ\
+  technotut-network-docs・Cloudflare・Kubernetes は、`TechnoTUT/*` のリポジトリでのみ有効化します。
+- InvTechno の運用が基礎\
+  内容の多くは、InvTechno チームが mikawa-pbl/pbl-app-2026 の AI 駆動開発で検証した運用に基づいています。

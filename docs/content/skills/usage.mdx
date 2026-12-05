@@ -1,0 +1,71 @@
+---
+title: スキルの使い方
+sidebar_position: 4
+---
+
+## 読み込まれる仕組み
+
+エージェントは、各スキルの名前と説明のみを常に把握しています。依頼の内容が説明に合致すると、そのスキルの本文を読み込んで手順に従います。プロジェクトの AGENTS.md にも、どの場面でどのスキルを読むかの表があります。
+
+通常は、スキル名を意識せずに作業を依頼するのみで十分です。
+
+- 明示的な指定\
+  Claude Code では `/technotut:pr-review` のように、`technotut:` に続けてスキル名を入力します。外部のスキルは `/brainstorming` のように名前のみで指定します。Codex・Antigravity では、依頼文でスキル名を指定します。
+- 手順は許可ではない\
+  スキルを読んだことを、commit・push・PR の作成・マージの許可とは扱いません。これらは明示的に指示した場合のみ実行されます。
+
+## 開発の流れとスキル
+
+```mermaid
+flowchart LR
+  idea["構想"] --> design["設計"] --> impl["実装"] --> verify["検証"] --> pr["PR"] --> report["報告"]
+  idea -.- b["brainstorming"]
+  design -.- d["design-doc<br>software-architecture"]
+  impl -.- c["git-workflow<br>code-style<br>ui-style"]
+  verify -.- t["testing"]
+  pr -.- p["pr-review<br>writing-style"]
+  report -.- r["progress-report"]
+```
+
+## TechnoTUT のスキル
+
+| スキル | 使う場面 | 依頼の例 |
+| --- | --- | --- |
+| git-workflow | 編集を始める前のブランチの準備、コミット・push | 「ログイン画面の不具合を修正して」 |
+| pr-review | PR を作る前のセルフレビュー、他人の PR のレビュー、PR 本文の作成 | 「PR を作る前の確認をして」「#42 をレビューして」 |
+| testing | 変更の検証、テストの設計・追加 | 「この修正のテストを追加して」 |
+| design-doc | 言語・ライブラリ・構成の選択と、その記録 | 「バックエンドの構成を決めて ADR に残して」 |
+| progress-report | 進捗の記録、日報・週報・活動メモの作成 | 「今日の活動メモの下書きを作って」 |
+| code-style | コードの作成・修正。推奨する言語、命名、コメント、エラー処理 | 「API のクライアントを実装して」 |
+| writing-style | README・ドキュメント・PR・コミットメッセージなどの日本語の文章 | 「README を書き直して」 |
+| ui-style | 画面・コンポーネントの作成、色・余白・レイアウトの決定 | 「設定画面を作って」 |
+| yomiyasu | 日本語の文章の読みやすさの確認 | 「この文書を読みやすくして」 |
+
+### 主な規約
+
+- 推奨する言語\
+  新規に作成する場合は、コア機能に Rust、バックエンドに Go、フロントエンドに React と TypeScript を推奨します。既存のプロジェクトは既存の言語に合わせます。
+- コミット\
+  作業単位でコミットします。メッセージは英語を基本とし、既存の履歴が日本語の場合は日本語にします。
+- ブランチ\
+  既定ブランチに直接 push せず、作業ブランチで作業します。ブランチ名は既存の命名に合わせ、規則がない場合は `docs/skills` のように `<種類>/<短い説明>` にします。force push はしません。
+- UI\
+  ブランドカラーは `#C7000A` です。新規の Web UI は React と astryx で作成します。本文の文字色は、ダークテーマでは白、ライトテーマでは黒にします。
+- 文章\
+  「〜します」で書き、括弧を避け、漢語と一般的な専門用語を優先します。
+
+## 外部のスキル
+
+他のリポジトリで公開されているスキルを、版を固定して導入しています。本文は英語です。TechnoTUT のスキルやプロジェクトの AGENTS.md と食い違う場合は、そちらが優先されます。
+
+| スキル | 内容 | 出所 |
+| --- | --- | --- |
+| brainstorming | 質問と案の比較で、曖昧な構想を設計にまとめる | obra/superpowers |
+| subagent-driven-development | タスクごとにサブエージェントを起動し、間にレビューを挟んで実装する | NeoLabHQ/context-engineering-kit |
+| software-architecture | Clean Architecture・SOLID などの設計の指針 | NeoLabHQ/context-engineering-kit |
+| prompt-engineering | コマンド・スキル・サブエージェント向けのプロンプトの書き方 | NeoLabHQ/context-engineering-kit |
+| canvas-design | ポスターなどの静止画を PNG・PDF で作成する | anthropics/skills |
+
+## サークル固有のスキル
+
+TechnoTUT のリポジトリでのみ、プラグイン technotut-dev のスキルと Cloudflare 公式のスキルが有効になります。導入方法は[プロジェクトへの導入](/skills/project)を参照します。
