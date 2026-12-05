@@ -5,56 +5,60 @@ sidebar_position: 7
 
 ## デジタルミキサーの設置方法
 
-デジタルミキサーには **Soundcraft Ui12** を使用しています。
+デジタルミキサーには Soundcraft Ui12 を使用しています。
 
-1. ミキサーを PA 卓周りに設置し、電源ケーブルと音声入出力（XLR / フォーン等）を配線します。
-2. LAN ケーブルを PA 用 VLAN 40 (`pa`, `192.168.12.0/27`) のポートに接続します（[L2](/network/l2) 参照）。
-   - **N-4**: ポート 1 - 2
-   - **N-5 / N-6**: ポート 1 - 2
-3. ミキサーの電源を入れます。ネットワーク接続後、IP アドレス（`192.168.12.22`）が割り当てられ、ブラウザから `http://pa.svc.technotut.net/`（または `http://192.168.12.22/`）へアクセスできるようになります。
+1. ミキサーを PA 卓の周辺に設置し、電源ケーブルと XLR・フォーンなどの音声入出力を配線します。
+2. LAN ケーブルを、PA 用の VLAN 40 `pa` `192.168.12.0/27` のポートに接続します。ポートの割り当ては [L2](/network/l2) に記載します。
+   - N-4: ポート1〜2
+   - N-5・N-6: ポート1〜2
+3. ミキサーの電源を入れます。ネットワークに接続すると IP アドレス `192.168.12.22` が割り当てられ、ブラウザから `http://pa.svc.technotut.net/` または `http://192.168.12.22/` にアクセスできます。
 
 <Admonition type="info">
 
-操作用の iPad や PC は、ミキサー内蔵の Wi-Fi ホットスポットではなく、会場ネットワーク側の Wi-Fi (`TechnoTUT_PA_5G` / `TechnoTUT_PA`) または有線 LAN へ接続してください。
+操作用の iPad や PC は、ミキサー内蔵の Wi-Fi ホットスポットではなく、会場ネットワークの Wi-Fi `TechnoTUT_PA_5G`・`TechnoTUT_PA` または有線 LAN に接続します。
 
 </Admonition>
 
 ## デジタルミキサーの使用方法
 
-1. デジタルミキサーの電源を入れます。必要に応じて、LANケーブルを接続して部内ネットワークに接続してください。\
-接続ポートが指定されているため、確認してください。[(参照)](/network/l2)
-2. iPadをWi-Fi `TechnoTUT_PA_5G` または `TechnoTUT_PA` に接続します。
+1. デジタルミキサーの電源を入れます。必要に応じて LAN ケーブルで部内ネットワークに接続します。\
+接続ポートは指定されています。ポートの割り当ては [L2](/network/l2) に記載します。
+2. iPad を Wi-Fi `TechnoTUT_PA_5G` または `TechnoTUT_PA` に接続します。
    ![](/img/service/pa/IMG_0006.PNG)
-3. iPad App `Soundcraft Ui` を起動します。
-登録済みでない場合は、SafariやChromeで http://pa.svc.technotut.net/ にアクセスしてください。
+3. iPad のアプリ `Soundcraft Ui` を起動します。\
+未登録の場合は、Safari や Chrome で http://pa.svc.technotut.net/ にアクセスします。
 
-## 「Soundcraft Ui」Appの追加方法
+## 「Soundcraft Ui」アプリの追加方法
 
-2025年1月11日現在、iOS 9 ~ iPadOS 18にて動作確認済みです。
-iPad2やiPad mini (初代)、iPad mini 2など安価 (¥1000~) に入手できるデバイスでも動作します。
+2025年1月11日時点で、iOS 9〜iPadOS 18 での動作を確認済みです。\
+iPad 2・初代 iPad mini・iPad mini 2 など、1000円程度から安価に入手できるデバイスでも動作します。
 
-1. ブラウザ「Safari」で http://pa.svc.technotut.net/ にアクセスします。
+1. ブラウザの Safari で http://pa.svc.technotut.net/ にアクセスします。
 ![](/img/service/pa/IMG_0007.PNG)
-2. UIの選択画面が表示されたら、タブレットを選択します。
+2. UI の選択画面が表示されたら、タブレットを選択します。
 ![](/img/service/pa/IMG_0008.PNG)
 3. 右上の共有ボタンから「ホーム画面に追加」を選択します。
 ![](/img/service/pa/IMG_0010.PNG)
 4. 任意の名前を付けて追加します。
 ![](/img/service/pa/IMG_0011.PNG)
-5. Soundcraft Ui Appが追加されました。
+5. Soundcraft Ui のアプリが追加されます。
 ![](/img/service/pa/IMG_0012.PNG)
 
-## AI による操作 (`soundcraft-ui-mcp`)
+## AI による操作
 
-[TechnoTUT/soundcraft-ui-mcp](https://github.com/TechnoTUT/soundcraft-ui-mcp) は、Claude Code や Claude Desktop などの MCP クライアントから Soundcraft Ui12 を安全に操作するための MCP サーバーです。WebSocket プロトコル (`SETD^path^value`) でミキサーと通信します。
+[TechnoTUT/soundcraft-ui-mcp](https://github.com/TechnoTUT/soundcraft-ui-mcp) は、Claude Code や Claude Desktop などの MCP クライアントから Soundcraft Ui12 を安全に操作する MCP サーバーです。WebSocket のプロトコル `SETD^path^value` でミキサーと通信します。
 
 <RepoCard repo="TechnoTUT/soundcraft-ui-mcp" />
 
-### 主な特徴・安全設計
-- **フェードインによる安全制御**: ライブ中の急激な音量変化を防ぐため、フェーダー・AUX センド・EQ ブースト・コンプレッサーゲインを上げる操作やミュート解除はゆっくりフェードインします（デフォルト `1 dB/s`）。音量を下げる操作やミュートは即時反映されます。
-- **上限チェックと手動優先**: 上限値（デフォルトはフェーダー・AUX センド `0 dB`、EQ ブースト `+6 dB`）を超える操作は `confirm=true` がない限り拒否されます。フェード中に Web UI や実機で同じパラメータが手動操作された場合は、フェードを自動停止して手動操作を優先します。
-- **リアルタイム計測**: メーター (`get_meters`) や周波数スペクトラム (`get_spectrum`) を取得でき、会場の鳴り方に応じた EQ やフェーダーの調整に利用できます。
-- **対応機能**: チャンネルのフェーダー・ミュート・ソロ・パン、AUX センド、パラメトリック EQ・HPF、コンプレッサー・ゲート、マスター/AUX の 31 バンドグラフィック EQ など。
+### 主な特徴と安全設計
+- フェードインによる安全制御\
+  ライブ中の急激な音量変化を防ぐため、フェーダー・AUX センド・EQ ブースト・コンプレッサーゲインを上げる操作とミュート解除は、既定値 `1 dB/s` でゆっくりフェードインします。音量を下げる操作とミュートは即時に反映されます。
+- 上限の確認と手動操作の優先\
+  上限値を超える操作は、`confirm=true` がない限り拒否します。既定の上限値は、フェーダー・AUX センドが `0 dB`、EQ ブーストが `+6 dB` です。フェード中に Web UI や実機で同じパラメータを手動操作した場合は、フェードを自動停止して手動操作を優先します。
+- リアルタイムの計測\
+  `get_meters` でメーター、`get_spectrum` で周波数スペクトラムを取得でき、会場の鳴り方に応じた EQ やフェーダーの調整に利用できます。
+- 対応機能\
+  チャンネルのフェーダー・ミュート・ソロ・パン、AUX センド、パラメトリック EQ・HPF、コンプレッサー・ゲート、マスター・AUX の31バンドのグラフィック EQ などに対応します。
 
 ### セットアップ例
 
@@ -62,16 +66,16 @@ iPad2やiPad mini (初代)、iPad mini 2など安価 (¥1000~) に入手でき�
 git clone https://github.com/TechnoTUT/soundcraft-ui-mcp.git
 cd soundcraft-ui-mcp
 uv sync
-uv run scripts/smoke.py   # 接続確認（読み取り専用、既定 MIXER_IP: 192.168.12.22）
+uv run scripts/smoke.py   # 読み取り専用の接続確認。既定の MIXER_IP は 192.168.12.22
 ```
 
-Claude Code から利用する場合は以下のように登録します。
+Claude Code から利用する場合は、次のコマンドで登録します。
 
 ```bash
 claude mcp add soundcraft -- uv --directory /path/to/soundcraft-ui-mcp run soundcraft-ui-mcp
 ```
 
-Streamable HTTP で起動する場合は `--transport http` を指定します（外部アドレスで待ち受ける場合は `MCP_AUTH_TOKEN` の設定が必要です）。
+Streamable HTTP で起動する場合は `--transport http` を指定します。外部のアドレスで待ち受ける場合は、`MCP_AUTH_TOKEN` の設定が必要です。
 
 ```bash
 uv run soundcraft-ui-mcp --transport http   # http://127.0.0.1:8000/mcp

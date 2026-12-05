@@ -3,19 +3,19 @@ title: Art-Net
 sidebar_position: 5
 ---
 
-網内では、LED通信設備を提供しています。使用するプロトコルはArt-Netです。
+網内では、Art-Net による LED の通信設備を提供しています。
 
 ## LED BAR
-LED BARは電源を投入するとAPに接続され、任意のVLANからLED基盤に対して通信を行うことができるようになります。\
-LED BARはVLAN30に接続されています。[(参照)](/network/l2#vlan-一覧)\
-IPアドレスは`192.168.11.xxx`です。\
-xxxの部分は各LED BARごとに異なります。各基盤を参照してください。
+LED BAR は電源を投入すると AP に接続し、任意の VLAN から LED 基板へ通信できるようになります。\
+LED BAR は VLAN 30 に接続しています。VLAN の設定は [VLAN 一覧](/network/l2#vlan-一覧) に記載します。\
+IP アドレスは `192.168.11.xxx` です。\
+xxx の部分は LED BAR ごとに異なり、各基板に記載しています。
 
 ## LED PAR・Moving Head
-LED PAR・Moving HeadはDMX信号で制御します。網内では、[TechnoTUT/dmxctl](https://github.com/TechnoTUT/dmxctl)がUSB-DMXアダプタ経由で直接制御します。\
+LED PAR・Moving Head は DMX 信号で制御します。網内では、[TechnoTUT/dmxctl](https://github.com/TechnoTUT/dmxctl) が USB-DMX アダプタ経由で直接制御します。\
 操作パネルは http://dmx.svc.technotut.net/ です。\
-dmxctlはAV(VLAN20)にVXLANで接続しており、OSCを受信できます。`dmxctl connect`のクライアントやOSCは、`dmxctl.svc.technotut.net`(LoadBalancer IP `10.12.240.254`)のTCP 9300・UDP 9000に接続します。
+dmxctl は VLAN 20 の AV に VXLAN で接続しており、OSC を受信できます。`dmxctl connect` のクライアントや OSC は、`dmxctl.svc.technotut.net` の TCP 9300・UDP 9000 に接続します。LoadBalancer IP は `10.12.240.254` です。
 
 ## 照明シミュレータ
-照明機材がなくても演出を確認できるよう、Art-Netを受けて会場の灯体を3Dで点灯させるシミュレータを提供しています。\
-使い方は [照明シミュレータ](/service/dmxsim) を参照してください。
+照明機材がなくても演出を確認できるよう、Art-Net を受信して会場の灯体を3D で点灯させるシミュレータを提供しています。\
+使い方は [照明シミュレータ](/service/dmxsim) に記載します。

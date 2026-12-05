@@ -5,7 +5,7 @@ sidebar_position: 7
 ---
 
 ## 概要
-クラスタ、ノード、FortiGate を 5 分ごとに自動で確認して、**状態が変わったとき**だけ Discord に通知します。AI (Gemini) は使わないので、トークンを消費しません。LLM を使うのは、人が質問したときの [AI チャット](/compute/aichat) だけです。
+クラスタ・ノード・FortiGate を5分ごとに自動で確認し、状態が変化したときのみ Discord に通知します。AI の Gemini は使用しないため、トークンを消費しません。LLM を使用するのは、人が質問したときの [AI チャット](/compute/aichat) のみです。
 
 ```mermaid
 flowchart LR
@@ -24,94 +24,107 @@ flowchart LR
 
 | 仕組み | 内容 | 間隔 |
 |---|---|---|
-| `healthcheck` | 問題を探して、新しい問題・悪化・復旧を通知する | 5 分 |
-| `nodecheck` | ノードの事実 (`resolv.conf`、USB デバイス、ディスク) を返す。判定は `healthcheck` | 常駐 |
-| `fgtsnapshot` | FortiGate の設定の表を取って、前回との差を通知する | 5 分 |
+| `healthcheck` | 問題を検出し、新しい問題・悪化・復旧を通知 | 5分 |
+| `nodecheck` | ノードの `resolv.conf`・USB デバイス・ディスクの情報を返却。判定は `healthcheck` が担当 | 常駐 |
+| `fgtsnapshot` | FortiGate の設定の表を取得し、前回との差分を通知 | 5分 |
 
-ソースは [TechnoTUT/infra-assistant](https://github.com/TechnoTUT/infra-assistant) (`app/healthcheck.py`、`app/nodecheck.py`、`app/fgtsnapshot.py`、`app/fortigate.py`)、マニフェストは [`k8s/manifest/aichat/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat) (`healthcheck.yaml`、`nodecheck.yaml`、`fgtsnapshot.yaml`) です。チャットと同じイメージを、コマンドを変えて動かします。
+ソースは [TechnoTUT/infra-assistant](https://github.com/TechnoTUT/infra-assistant) の `app/healthcheck.py`・`app/nodecheck.py`・`app/fgtsnapshot.py`・`app/fortigate.py` です。マニフェストは [`k8s/manifest/aichat/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat) の `healthcheck.yaml`・`nodecheck.yaml`・`fgtsnapshot.yaml` です。チャットと同じイメージを、コマンドを変えて実行します。
 
-## 通知のルール
-- **新しい問題**: 問題ごとに決めた時間が続いたときに、1 回だけ通知します。起動直後などの一時的な状態は通知しません。
-- **悪化**: 通知済みの問題の重大度が、警告から重大に上がったときに通知します。下がったときは通知しません。通知した最高の重大度を覚えているので、行き来しても繰り返し通知しません。
-- **復旧**: 問題が消えたときに、続いた時間つきで通知します。
-- 同じ状態が続いているあいだは、**再通知しません**。必要なら環境変数 `RENOTIFY_SECONDS` (秒) を設定すると、その間隔で再通知します (既定は 0 = しない)。
-- 1 回の実行で見つけたものは、1 つの Discord メッセージにまとめます。状態 (いつから悪いか、通知したか) は ConfigMap `healthcheck-state` に持ちます。
-- 通知に失敗したときは状態を保存しないので、次の実行でもう一度通知します。
+## 通知の規則
+- 新しい問題\
+  問題ごとに定めた時間継続した場合に、1回のみ通知します。起動直後などの一時的な状態は通知しません。
+- 悪化\
+  通知済みの問題の重大度が、警告から重大に上がった場合に通知します。下がった場合は通知しません。通知した最高の重大度を記録するため、重大度が上下しても繰り返し通知しません。
+- 復旧\
+  問題が解消した場合に、継続時間とともに通知します。
+- 再通知\
+  同じ状態が継続している間は再通知しません。環境変数 `RENOTIFY_SECONDS` に秒数を設定すると、その間隔で再通知します。既定値は0で、再通知しません。
+- 通知のまとめ方\
+  1回の実行で検出した内容は、一つの Discord メッセージにまとめます。いつから異常か、通知済みかという状態は ConfigMap `healthcheck-state` に保持します。
+- 通知の失敗\
+  通知に失敗した場合は状態を保存しないため、次の実行で再度通知します。
 
 ## ヘルスチェックの内容
-| 見るもの | 通知する条件 (続いた時間) | 重大度 |
+| 対象 | 通知の条件と継続時間 | 重大度 |
 |---|---|---|
-| ノード | NotReady (2 分)、メモリ・ディスク・PID の圧迫 (2 分) | NotReady は重大 |
-| Pod | CrashLoopBackOff、ImagePullBackOff などの起動の失敗 (5 分)、Pending や Ready にならない (5 分)、持ち主のない Pod の Failed (5 分) | 起動の失敗は重大 |
-| PVC / Service | PVC が Pending (5 分)、LoadBalancer に IP が付かない (5 分) | 警告 |
-| Argo CD | Degraded などの異常 (10 分)、OutOfSync (10 分)、アプリの Error 条件 (10 分) | Degraded は重大 |
-| CronJob | `healthcheck`、`fgtsnapshot` などの直近の実行が失敗して、その後に成功していない | 警告 |
-| ノードの設定 | `/etc/resolv.conf` の nameserver が期待値 (`192.168.99.129`) でない (2 分)、`packard` に `/dev/ttyUSB0` がない (5 分)、ディスクの空きが 10% 未満 (5 分) | `resolv.conf` は重大 |
-| ネットワーク | Pod から外部の名前 (`github.com`) と `ai.svc.technotut.net` が引けない (2 分)、`https://github.com` に届かない (2 分) | 名前が引けないのは重大 |
-| FortiGate | API に届かない (2 分)、CPU・メモリが 90% 以上 (5 分) | 警告 |
+| ノード | NotReady が2分、メモリ・ディスク・PID の圧迫が2分 | NotReady は重大 |
+| Pod | CrashLoopBackOff・ImagePullBackOff などの起動の失敗が5分、Pending または Ready にならない状態が5分、所有者のない Pod の Failed が5分 | 起動の失敗は重大 |
+| PVC / Service | PVC の Pending が5分、LoadBalancer に IP が割り当てられない状態が5分 | 警告 |
+| Argo CD | Degraded などの異常が10分、OutOfSync が10分、アプリの Error 条件が10分 | Degraded は重大 |
+| CronJob | `healthcheck`・`fgtsnapshot` などの直近の実行が失敗し、その後に成功していない | 警告 |
+| ノードの設定 | `/etc/resolv.conf` の nameserver が期待値 `192.168.99.129` と異なる状態が2分、`packard` に `/dev/ttyUSB0` がない状態が5分、ディスクの空きが10%未満の状態が5分 | `resolv.conf` は重大 |
+| ネットワーク | Pod から外部の名前 `github.com` と `ai.svc.technotut.net` を解決できない状態が2分、`https://github.com` に到達できない状態が2分 | 名前解決の失敗は重大 |
+| FortiGate | API に到達できない状態が2分、CPU・メモリが90%以上の状態が5分 | 警告 |
 
-- 一時的な状態を拾わないよう、Pod は持ち主 (Deployment など) の名前でまとめます。Pod が作り直されて名前が変わっても、同じ問題として扱います。
-- チェックごとに例外を捕まえます。1 つのチェックが失敗しても (RBAC の不足など)、ほかのチェックと通知は止まらず、「このチェックが実行できない」という問題として通知します。
-- 期待値と間隔は、CronJob の環境変数で変えます: `EXPECT_NODE_DNS`、`EXPECT_NODE_DEVICES` (`ノード=/dev/xxx` を `;` 区切り)、`MIN_DISK_FREE_PERCENT`、`FORTIGATE_MAX_PERCENT`、`AGE_NODE`、`AGE_POD`、`AGE_APP`、`AGE_NET`、`DNS_NAMES`、`HTTP_URLS`。
+- 一時的な状態を検出しないよう、Pod は Deployment などの所有者の名前で集約します。Pod が再作成されて名前が変わっても、同じ問題として扱います。
+- 例外はチェックごとに捕捉します。RBAC の不足などで一つのチェックが失敗しても、ほかのチェックと通知は継続し、「このチェックが実行できない」という問題として通知します。
+- 期待値と間隔は、CronJob の環境変数 `EXPECT_NODE_DNS`・`EXPECT_NODE_DEVICES`・`MIN_DISK_FREE_PERCENT`・`FORTIGATE_MAX_PERCENT`・`AGE_NODE`・`AGE_POD`・`AGE_APP`・`AGE_NET`・`DNS_NAMES`・`HTTP_URLS` で変更します。`EXPECT_NODE_DEVICES` は `ノード=/dev/xxx` を `;` で区切って指定します。
 
 ### 権限
-ServiceAccount `healthcheck` に、ClusterRole `healthcheck-readonly` を与えています。
+ServiceAccount `healthcheck` に、ClusterRole `healthcheck-readonly` を付与しています。
 
-- ノード、Pod、PVC、Service、Argo CD の Application、Job、CronJob の `list` だけです。Secret や書き込みは含みません。
-- 状態の ConfigMap `healthcheck-state` だけ、`get` と `update` ができます (作成は、この namespace の ConfigMap に限る)。
+- ノード・Pod・PVC・Service・Argo CD の Application・Job・CronJob の `list` のみです。Secret と書き込みは含みません。
+- 状態を保持する ConfigMap `healthcheck-state` のみ、`get` と `update` が可能です。作成はこの namespace の ConfigMap に限定します。
 
-## nodecheck (ノードの設定のズレ)
-ノードの設定は、Kubernetes の API からは見えません。そこで DaemonSet `nodecheck` を全ノード (control-plane を含む) に置いて、事実だけを JSON (`GET :9100/status`) で返させます。
+## nodecheck によるノードの設定の差異の検出
+ノードの設定は Kubernetes の API から確認できません。そこで、DaemonSet `nodecheck` を control-plane を含む全ノードに配置し、`GET :9100/status` で情報を JSON で返却します。
 
 | 項目 | 内容 |
 |---|---|
-| 返すもの | `resolv.conf` の nameserver、`/dev/ttyUSB*` と `/dev/ttyACM*`、ディスクの空き、負荷 |
-| ホストの見え方 | `/etc` と `/dev` を hostPath で、**読み取り専用**でマウント |
-| 権限 | 非 root (UID 65533)、capability なし、ServiceAccount のトークンなし |
-| 判定 | `healthcheck` が各 Pod にアクセスして、期待値と比べる |
+| 返却する情報 | `resolv.conf` の nameserver、`/dev/ttyUSB*` と `/dev/ttyACM*`、ディスクの空き、負荷 |
+| ホストのマウント | `/etc` と `/dev` を hostPath で**読み取り専用**でマウント |
+| 権限 | 非 root の UID 65533、capability なし、ServiceAccount のトークンなし |
+| 判定 | `healthcheck` が各 Pod にアクセスし、期待値と比較 |
 
-2026-11-19 に、ノードの VLAN 設定 (`br10`) を外したときに、ノードの `/etc/resolv.conf` が空になって、クラスタ全体の外部 DNS が止まりました。この種の設定のズレを検知するための仕組みです。ノードの DNS は FortiGate (`192.168.99.129`) に固定しています ([DHCP・DNS](/network/fw#dhcpdns))。
+2026-11-19 に、ノードの VLAN 設定 `br10` を削除した際、ノードの `/etc/resolv.conf` が空になり、クラスタ全体の外部 DNS が停止しました。この種の設定の差異を検出するための仕組みです。ノードの DNS は FortiGate の `192.168.99.129` に固定しています。詳細は [DHCP・DNS](/network/fw#dhcpdns) に記載します。
 
-## FortiGate の設定の変更検知 (fgtsnapshot)
-FortiGate の設定ファイルの取得 (backup) には、メンテナンスの権限が要ります。強すぎるので、読み取り専用のユーザーには与えていません。代わりに、設定の主要な表を読み取りの API で取って、前回との差を通知します。
+## fgtsnapshot による FortiGate の設定の変更検知
+FortiGate の設定ファイルを取得する backup にはメンテナンスの権限が必要です。権限が強すぎるため、読み取り専用のユーザーには付与していません。代わりに、設定の主要な表を読み取りの API で取得し、前回との差分を通知します。
 
-- 対象の表: ポリシー、アドレス、サービス、インターフェース、VXLAN、software switch、DHCP サーバ、DNS サーバ、DNS データベース、静的経路。管理者、API ユーザー、証明書は取りません。
-- スナップショットは、gzip して ConfigMap `fortigate-snapshot` に持ちます (約 24 KB)。最初の実行は、基準を作るだけで通知しません。
-- 差は、`+` (追加)、`-` (削除)、`~` (変更。`項目: 前 → 後`) の行で通知します。パスワードや鍵らしい項目の値は伏せます。fortigate-operator による変更も、手で変えた変更も、区別せずに通知します。
-- 通知に失敗したときは、基準を更新しないので、次の実行でもう一度通知します。
+- 対象の表\
+  ポリシー・アドレス・サービス・インターフェース・VXLAN・software switch・DHCP サーバ・DNS サーバ・DNS データベース・静的経路です。管理者・API ユーザー・証明書は取得しません。
+- スナップショット\
+  gzip で圧縮し、ConfigMap `fortigate-snapshot` に約24KB で保持します。初回の実行では基準を作成するのみで、通知しません。
+- 差分の通知\
+  追加は `+`、削除は `-`、変更は `~` の行で通知します。変更は `項目: 前 → 後` の形式です。パスワードや鍵と思われる項目の値は伏せます。fortigate-operator による変更と手動の変更は区別せずに通知します。
+- 通知の失敗\
+  通知に失敗した場合は基準を更新しないため、次の実行で再度通知します。
 
 ## FortiGate の API ユーザー
 | 項目 | 内容 |
 |---|---|
-| ユーザー | `infra-readonly` (プロファイル `readonly-api`)。読み取りだけ |
-| 接続元 | trusthost は dmz の `192.168.99.128/25`。Pod の通信は、ノードの IP に NAT されて届く |
-| トークン | Secret `aichat/fortigate-readonly` (キー `token`)。Ansible Vault の `vault_fortigate_readonly_token` から、`aichat.yml` が作る |
-| 使うもの | AI チャットの FortiGate のツール、`healthcheck`、`fgtsnapshot` |
+| ユーザー | プロファイル `readonly-api` の `infra-readonly`。読み取りのみ |
+| 接続元 | trusthost は dmz の `192.168.99.128/25`。Pod の通信はノードの IP に NAT されて到達 |
+| トークン | Secret `aichat/fortigate-readonly` のキー `token`。`aichat.yml` が Ansible Vault の `vault_fortigate_readonly_token` から作成 |
+| 利用元 | AI チャットの FortiGate のツール、`healthcheck`、`fgtsnapshot` |
 
-読める path は `app/fortigate.py` の許可リストに限っています。FortiOS 6.2 には、ARP の API がなく (404)、`resource/usage` の値がリストで返るなどの癖があります。新しい項目を読むときは、許可リストに足します。fortigate-operator と ExternalDNS の API ユーザーとは別のものです。
+読み取れる path は、`app/fortigate.py` の許可リストに限定しています。FortiOS 6.2 には、ARP の API が存在せず404を返す、`resource/usage` の値がリストで返るなどの癖があります。新しい項目を読み取る場合は、許可リストに追加します。fortigate-operator と ExternalDNS の API ユーザーとは別のユーザーです。
 
 ## 運用
-### 手元で確認する
+### ローカルでの確認
 ```bash
-# 通知も状態の保存もしないで、今の問題を表示する (クラスタの kubeconfig が必要)
+# 通知も状態の保存もせずに、現在の問題を表示する。クラスタの kubeconfig が必要
 DRY_RUN=1 python -m app.healthcheck
 DRY_RUN=1 python -m app.fgtsnapshot
 ```
-本番では、CronJob から Job を 1 つ作って、ログを見ます (`kubectl -n aichat create job hc-test --from=cronjob/healthcheck`)。
+本番では `kubectl -n aichat create job hc-test --from=cronjob/healthcheck` で CronJob から Job を1つ作成し、ログを確認します。
 
-### 更新する
-1. infra-assistant の main にマージして、GitHub Actions がイメージをビルドするのを待ちます。
-2. `k8s/manifest/aichat/` の `healthcheck.yaml`、`fgtsnapshot.yaml` (`nodecheck.yaml` は、`app/nodecheck.py` を変えたときだけ) の `image:` のタグを、新しい `sha-<コミット 7 桁>` に変えます。
+### 更新
+1. infra-assistant の main にマージし、GitHub Actions がイメージをビルドするまで待機します。
+2. `k8s/manifest/aichat/` の `healthcheck.yaml`・`fgtsnapshot.yaml` の `image:` のタグを、新しい `sha-<コミット 7 桁>` に変更します。`nodecheck.yaml` は、`app/nodecheck.py` を変更した場合のみ更新します。
 3. PR をマージします。
 
-`:main` ではなくコミットのタグに固定しているのは、WAN が不安定なときも監視を動かすためです (ノードにあるイメージを使う `IfNotPresent`)。`:main` だと、ノードに古いイメージが残ったまま、新しいコードが動きません。
+`:main` ではなくコミットのタグに固定する理由は、WAN が不安定なときも監視を継続するためです。ノード上のイメージを使用する `IfNotPresent` で動作します。`:main` の場合、ノードに古いイメージが残ったまま、新しいコードが動作しません。
 
-### 通知が来ないとき
-- `kubectl -n aichat get cronjob,job` で、最近の Job が成功しているか見ます。失敗していれば、`kubectl -n aichat logs job/<名前>`。
-- Secret `aichat` に `discord-webhook-url` がないと、通知は出ません (ログに「DISCORD_WEBHOOK_URL が未設定」と出ます)。
-- 状態を消して、すべての問題をもう一度通知させたいときは、ConfigMap `healthcheck-state` を削除します。
+### 通知が届かない場合
+- `kubectl -n aichat get cronjob,job` で、最近の Job が成功しているか確認します。失敗している場合は `kubectl -n aichat logs job/<名前>` でログを確認します。
+- Secret `aichat` に `discord-webhook-url` がない場合、通知は送信されません。ログに「DISCORD_WEBHOOK_URL が未設定」と出力されます。
+- 状態を消去して全ての問題を再度通知する場合は、ConfigMap `healthcheck-state` を削除します。
 
-## 見ていないもの
-- VLAN の側からの疎通 (ゲートウェイや DHCP が VLAN で生きているか)。Pod を起動するので、定期には回していません。AI チャットの `vlan_probe` で、必要なときに調べます。
-- アプリの中身 (配信が流れているか、DJ 機器を検出しているかなど)。
-- 証明書の期限、データのバックアップ (plmux の SQLite、etcd、NAS の共有)。
+## 監視の対象外
+- VLAN 側からの疎通\
+  ゲートウェイや DHCP が VLAN で動作しているかの確認は、Pod を起動するため定期実行していません。必要時に AI チャットの `vlan_probe` で確認します。
+- アプリの内部の状態\
+  配信が流れているか、DJ 機器を検出しているかなどは監視しません。
+- 証明書とバックアップ\
+  証明書の期限と、plmux の SQLite・etcd・NAS の共有のバックアップは監視しません。
