@@ -3,101 +3,109 @@ title: MoIP (NDI)
 sidebar_position: 8
 ---
 
-## NDIとは
-NDI (Network Device Interface) は、映像と音声をIPネットワーク上で伝送するためのプロトコルです。
-- 低遅延で伝送できる
-- LANケーブルとスイッチで長距離を伝送できる (HDMIでは長くても15~20m程度)
-- 1つの映像を、複数の機器で同時に受信できる
-- 1台のコンピュータから、複数の映像を同時に送信・受信できる
+## NDI とは
+Network Device Interface (NDI) は、映像と音声を IP ネットワーク上で伝送するプロトコルです。
+
+- 低遅延での伝送
+- LAN ケーブルとスイッチによる長距離の伝送。HDMI は長くても15〜20m 程度
+- 1つの映像の、複数の機器での同時受信
+- 1台のコンピュータからの、複数の映像の同時送受信
 
 ## キャプチャーボードとの違い
-キャプチャーボードは、1チャネルの映像をUSB経由で1台のパソコンに取り込みます。NDIでは、1本のLANケーブルで、帯域の許す範囲で複数チャネルの映像を送受信できます。よって、LANケーブルだけで、複数のカメラの映像を1台のコンピュータで同時に受信したり、1台のコンピュータ内の複数のアプリケーションの映像を他のパソコンで受信したりできます。
+キャプチャーボードは、1チャネルの映像を USB 経由で1台のパソコンに取り込みます。NDI は、1本の LAN ケーブルで、帯域の範囲内で複数チャネルの映像を送受信できます。そのため、LAN ケーブルのみで、複数のカメラの映像を1台のコンピュータで同時に受信できます。1台のコンピュータ内の複数のアプリケーションの映像を、他のパソコンで受信することもできます。
 
-## NDIを利用する
+## NDI の利用
 
 ### 接続するネットワーク
-NDIを使う機器は、AVネットワーク ([VLAN 20](/network/l2#vlan-一覧), `10.10.16.0/20`) に接続します。IPアドレスはDHCPで自動的に設定されます。
+NDI を使用する機器は、[VLAN 20](/network/l2#vlan-一覧) の AV ネットワーク `10.10.16.0/20` に接続します。IP アドレスは DHCP で自動的に設定されます。
 
 ### 必要なもの
-- カテゴリー5e以上のLANケーブル
-- Gigabit Ethernet以上のスイッチ
-- NDI対応のソフトウェア (OBS Studio, Resolume Avenue など)
+- カテゴリー5e 以上の LAN ケーブル
+- Gigabit Ethernet 以上のスイッチ
+- OBS Studio・Resolume Avenue などの NDI 対応のソフトウェア
 
 <Admonition type="info">
 
-- **帯域**: 1本の映像が使う帯域には上限があり、送受信できる本数はリンクの帯域で決まります。目安として、1080p60のNDI (フル帯域) は1本あたり約125~150Mbpsを使うため、Gigabit Ethernetではおおよそ6本までです。帯域が不足すると、映像が途切れたりコマ落ちしたりします。
-- **スイッチの性能**: 全てのポートが同時に最大速度で通信できる (ノンブロッキングの) スイッチを使ってください。スイッチ全体の処理能力 (スイッチングファブリック) が低いと、ポートの速度が足りていても帯域が不足します。
-- **機器の検出**: NDIは、mDNS (マルチキャスト `224.0.0.251`) で同じセグメント内の機器を検出します。mDNSはルータを越えないため、[NDI Discovery Server](#ndi-discovery-server) を使わない場合、送信側と受信側は同じVLANに接続する必要があります。
-- **マルチキャスト送信**: 映像をマルチキャストで送信する場合は、IGMPスヌーピングのQuerierがVLAN内に必要です。TechnoTUT NetworkのAVネットワーク (VLAN 20) では、コアスイッチ (N-1) がQuerierです。
-- **ファイアウォール**: NDIでは、コンピュータ同士が直接通信して映像を送受信します。コンピュータのファイアウォールで通信がブロックされていると機能しません。Windowsの場合は、接続しているネットワークがプライベートネットワークに設定されているか確認します。
+- 帯域\
+  送受信できる本数はリンクの帯域で決まります。目安として、フル帯域の1080p60の NDI は1本あたり約125〜150Mbps を使用するため、Gigabit Ethernet ではおおよそ6本までです。帯域が不足すると、映像の途切れやコマ落ちが発生します。
+- スイッチの性能\
+  全てのポートが同時に最大速度で通信できるノンブロッキングのスイッチを使用します。スイッチングファブリックの処理能力が低いと、ポートの速度が十分でも帯域が不足します。
+- 機器の検出\
+  NDI は、マルチキャスト `224.0.0.251` の mDNS で同一セグメント内の機器を検出します。mDNS はルータを越えないため、[NDI Discovery Server](#ndi-discovery-server) を使用しない場合は、送信側と受信側を同じ VLAN に接続する必要があります。
+- マルチキャスト送信\
+  映像をマルチキャストで送信する場合は、IGMP スヌーピングの Querier が VLAN 内に必要です。TechnoTUT Network の VLAN 20 の AV ネットワークでは、コアスイッチ N-1 が Querier です。
+- ファイアウォール\
+  NDI では、コンピュータ同士が直接通信して映像を送受信します。コンピュータのファイアウォールで通信が遮断されていると機能しません。Windows の場合は、接続しているネットワークがプライベートネットワークに設定されているか確認します。
 
 </Admonition>
 
-### utone-linuxの場合
-utone-linuxは、標準でNDIの送受信機能を搭載しています。USBメモリなどに書き込んで起動するだけで使えるため、OSのインストールは不要です。\
-キャプチャーボードと組み合わせて HDMI → NDI、ディスプレイと組み合わせて NDI → HDMI の変換ができます。使用方法は [utone-linux](/service/utone-linux) を参照してください。
+### utone-linux の場合
+utone-linux は、標準で NDI の送受信機能を搭載しています。USB メモリなどに書き込んで起動するのみで使用できるため、OS のインストールは不要です。\
+キャプチャーボードと組み合わせて HDMI → NDI、ディスプレイと組み合わせて NDI → HDMI の変換ができます。使用方法は [utone-linux](/service/utone-linux) に記載します。
 
-### Resolume Avenueの場合
-Resolume Avenueは、標準でNDIの送受信ができます。
-- **送信**: `Output` メニューからNDIを有効にすると、メイン出力がNDIで送信されます。
-- **受信**: ネットワーク上のNDIソースは、`Sources` タブに表示されます。
+### Resolume Avenue の場合
+Resolume Avenue は、標準で NDI の送受信ができます。
 
-詳細は、[Resolume AvenueのNDIについて](https://resolume.com/support/ja/NDI_inputs_and_outputs)を参照してください。
+- 送信: `Output` メニューから NDI を有効化すると、メイン出力が NDI で送信されます。
+- 受信: ネットワーク上の NDI ソースは `Sources` タブに表示されます。
 
-### OBS Studioの場合
-OBS Studioでは、プラグインの[DistroAV](https://github.com/DistroAV/DistroAV)をインストールすると、NDIの送受信ができます。OBSのバージョンと環境に合ったものをダウンロードしてください。\
-動作しない場合、NDIのランタイムがインストールされていない可能性があります。インストール方法は以下をご覧ください。\
+詳細は [Resolume Avenue の NDI](https://resolume.com/support/ja/NDI_inputs_and_outputs) に記載されています。
+
+### OBS Studio の場合
+OBS Studio では、プラグインの [DistroAV](https://github.com/DistroAV/DistroAV) をインストールすると、NDI の送受信ができます。OBS のバージョンと環境に合ったものをダウンロードします。\
+動作しない場合は、NDI のランタイムがインストールされていない可能性があります。インストール方法は次のページに記載されています。\
 https://github.com/DistroAV/DistroAV/wiki/1.-Installation
 
-Ubuntuの場合は、[TechnoTUT/OBS-Temprate](https://github.com/TechnoTUT/OBS-Temprate) のスクリプトで必要なものを一括でインストールできます。
+Ubuntu の場合は、[TechnoTUT/OBS-Temprate](https://github.com/TechnoTUT/OBS-Temprate) のスクリプトで必要なものを一括でインストールできます。
 ```bash
 curl https://raw.githubusercontent.com/TechnoTUT/OBS-Temprate/refs/heads/main/install.sh | bash
 ```
 
 <Admonition type="info">
 
-このスクリプトは、以下を行います。既存の環境に実行する場合は注意してください。
-- PPA (`ppa:ubuntuhandbook1/ffmpeg7`, `ppa:obsproject/obs-studio`) の追加
-- FFmpeg、OBS Studio、DistroAV、NDIランタイムのインストール
-- `~/.ndi/ndi-config.v1.json` の上書き (NDI Discovery Serverの設定)
+このスクリプトは次の処理を実行します。既存の環境で実行する場合は注意が必要です。
+
+- PPA `ppa:ubuntuhandbook1/ffmpeg7`・`ppa:obsproject/obs-studio` の追加
+- FFmpeg・OBS Studio・DistroAV・NDI ランタイムのインストール
+- NDI Discovery Server の設定 `~/.ndi/ndi-config.v1.json` の上書き
 
 </Admonition>
 
 #### 送信
-OBS Studioを起動し、`Tools` > `DistroAV NDI Settings` を選択し、`Main Output` を有効にします。
+OBS Studio を起動し、`Tools` > `DistroAV NDI Settings` を選択して、`Main Output` を有効化します。
 
 #### 受信
-OBS Studioを起動し、ソースの追加から `NDI Source` を選択し、`Source name` で受信したいソースを選びます。`Latency Mode` は `Lowest (unbuffered)` を選択します。
+OBS Studio を起動し、ソースの追加から `NDI Source` を選択して、`Source name` で受信するソースを選択します。`Latency Mode` は `Lowest (unbuffered)` を選択します。
 
 ## NDI Discovery Server
-NDI Discovery Serverは、NDIのソースを登録・検索するためのサーバです。送信側は自分のソースをDiscovery Serverに登録し、受信側はDiscovery Serverにソースの一覧を問い合わせます。mDNSの代わりに使うため、マルチキャストが届かない環境でも機器を検出できます。
+NDI Discovery Server は、NDI のソースを登録・検索するサーバです。送信側は自身のソースを Discovery Server に登録し、受信側は Discovery Server にソースの一覧を問い合わせます。mDNS の代わりに使用するため、マルチキャストが届かない環境でも機器を検出できます。
 
-TechnoTUT Networkでは、コンテナ基盤上でNDI Discovery Serverを提供しています。
+TechnoTUT Network では、コンテナ基盤上で NDI Discovery Server を提供しています。
 
 <RepoCard repo="TechnoTUT/ndi-discovery-server" href="https://github.com/TechnoTUT/ndi-discovery-server/pkgs/container/ndi-discovery-server" />
 
 | 項目 | 値 |
 | :--- | :--- |
-| アドレス | `10.12.230.254` (`ndi.svc.technotut.net`) |
+| アドレス | `ndi.svc.technotut.net` の `10.12.230.254` |
 | ポート | TCP 5959 |
-| 利用できるVLAN | AV (VLAN 20) のみ |
+| 利用できる VLAN | VLAN 20 の AV のみ |
 
 <Admonition type="info">
 
-現在のTechnoTUT Networkでは、VLANをまたいだNDIの送受信はできません。Discovery Server に接続できるのは AV (VLAN 20) のみです（DJ や PA からは接続できません）。
+現在の TechnoTUT Network では、VLAN をまたいだ NDI の送受信はできません。Discovery Server に接続できるのは VLAN 20 の AV のみで、DJ や PA からは接続できません。
 
 </Admonition>
 
 ### 各機器への設定
 
-#### utone-linuxの場合
-utone-linuxでは、予めNDI Discovery ServerのIPアドレスが設定されています。設定は不要です。ただし、v26.11.4以前のイメージには古いアドレスが設定されているため、`~/.ndi/ndi-config.v1.json` の `networks.discovery` を `10.12.230.254` に書き換えてください。
+#### utone-linux の場合
+utone-linux には、NDI Discovery Server の IP アドレスが設定済みのため、設定は不要です。ただし、v26.11.4 以前のイメージには古いアドレスが設定されているため、`~/.ndi/ndi-config.v1.json` の `networks.discovery` を `10.12.230.254` に変更します。
 
-#### Windows/Macの場合
-[NDI Tools](https://ndi.video/tools/)をインストールし、`NDI Access Manager` を起動します。`Advanced` タブの `Discovery Server` に `10.12.230.254` を入力して保存します。
+#### Windows・Mac の場合
+[NDI Tools](https://ndi.video/tools/) をインストールし、`NDI Access Manager` を起動します。`Advanced` タブの `Discovery Server` に `10.12.230.254` を入力して保存します。
 
-#### Linuxの場合
-`~/.ndi/ndi-config.v1.json` を作成し、`networks.discovery` にDiscovery Serverのアドレスを設定します。\
+#### Linux の場合
+`~/.ndi/ndi-config.v1.json` を作成し、`networks.discovery` に Discovery Server のアドレスを設定します。\
 https://docs.ndi.video/all/getting-started/white-paper/discovery-and-registration/discovery-server
 ```json
 {
@@ -110,25 +118,24 @@ https://docs.ndi.video/all/getting-started/white-paper/discovery-and-registratio
 }
 ```
 
-utone-linuxでは、上記に加えて次の項目も設定しています。
+utone-linux では、上記に加えて次の項目も設定しています。
 
 | 項目 | 値 | 意味 |
 | :--- | :--- | :--- |
-| `rudp.recv.enable` | `true` | UDP (Reliable UDP) で受信する |
-| `tcp.recv.enable` | `false` | TCPでは受信しない |
-| `unicast.recv.enable` | `true` | ユニキャストで受信する |
-| `multicast.send` | 有効、`239.255.0.0/16` | マルチキャストで送信する。VLAN内にIGMPスヌーピングのQuerierが必要 |
+| `rudp.recv.enable` | `true` | Reliable UDP で受信 |
+| `tcp.recv.enable` | `false` | TCP では受信しない |
+| `unicast.recv.enable` | `true` | ユニキャストで受信 |
+| `multicast.send` | 有効、`239.255.0.0/16` | マルチキャストで送信。VLAN 内に IGMP スヌーピングの Querier が必要 |
 | `groups.send` / `groups.recv` | `public` | 送受信するグループ |
 
 ## トラブルシューティング
-以下のページを参考にしてください。
-- [2. Troubleshooting | DistroAV/DistroAV Wiki](https://github.com/DistroAV/DistroAV/wiki/2.-Troubleshooting)
+一般的な問題の対処は [2. Troubleshooting | DistroAV/DistroAV Wiki](https://github.com/DistroAV/DistroAV/wiki/2.-Troubleshooting) に記載されています。
 
-Ubuntuでufwを利用している場合、以下のコマンドでNDIの通信を許可します。
+Ubuntu で ufw を利用している場合は、次のコマンドで NDI の通信を許可します。
 
 <Admonition type="info">
 
-ufwを有効にすると、許可していない通信は全て遮断されます。SSHで接続している場合は、先に `sudo ufw allow ssh` でSSHを許可してください。
+ufw を有効化すると、許可していない通信は全て遮断されます。**SSH で接続している場合は、先に `sudo ufw allow ssh` で SSH を許可します**。
 
 </Admonition>
 

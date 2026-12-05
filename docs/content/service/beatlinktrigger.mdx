@@ -4,37 +4,39 @@ sidebar_position: 4
 ---
 
 ## Beat Link Trigger とは
-Beat Link Trigger は、AlphaTheta(Pioneer DJ)のDJ機器と連携し、曲情報を取得するためのツールです。\
-コンピュータで仮想的なCDJを作成し、[PRO DJ LINK](/service/prodjlink)を用いて情報を取得します。
+Beat Link Trigger は、AlphaTheta の旧 Pioneer DJ の DJ 機器と連携し、曲情報を取得するツールです。\
+コンピュータ上に仮想的な CDJ を作成し、[PRO DJ LINK](/service/prodjlink) で情報を取得します。
 
 <RepoCard repo="Deep-Symmetry/beat-link-trigger" />
 
-> [TechnoTUT Network](/)の[コンテナ基盤](/compute)で提供していた Beat Link Trigger の環境 (Debian GUI 環境の VM。`blt.svc.technotut.net`) は終了しました。\
-> 曲情報・波形の表示、曲の履歴、Ableton Link の同期、OSC の送信 (Clojure の式) は、[plmux](/service/plmux) で提供しています。
+> [TechnoTUT Network](/) の [コンテナ基盤](/compute) で提供していた Beat Link Trigger の環境は終了しました。Debian の GUI 環境の VM で、`blt.svc.technotut.net` で提供していました。\
+> 曲情報・波形の表示、曲の履歴、Ableton Link の同期、Clojure の式による OSC の送信は、[plmux](/service/plmux) で提供しています。
 
 ## 機能
-Beat Link Trigger は以下の機能を提供します。
+Beat Link Trigger は次の機能を提供します。
+
 - 曲情報・波形情報の取得・表示
-- OSCによる対応外部機器との取得情報の共有
-- httpによる取得情報の共有
+- OSC による対応外部機器との取得情報の共有
+- HTTP による取得情報の共有
 
 ## 使用方法
-自分の PC で Beat Link Trigger を使う場合の手順です。
-1. [Releases](https://github.com/Deep-Symmetry/beat-link-trigger/releases) から Beat Link Trigger をダウンロードして、PC にインストールします。
-2. PC を DJ ネットワークにつなぎます ([PRO DJ LINK](/service/prodjlink) の「LINK Export 使用方法」と同じ)。
+個人の PC で Beat Link Trigger を使用する場合の手順です。
+
+1. [Releases](https://github.com/Deep-Symmetry/beat-link-trigger/releases) から Beat Link Trigger をダウンロードし、PC にインストールします。
+2. PC を DJ ネットワークに接続します。手順は [PRO DJ LINK](/service/prodjlink) の「LINK Export 使用方法」と同じです。
 3. Beat Link Trigger を起動すると、自動で曲情報・波形情報が表示されます。\
    ![Beat Link Trigger](/img/service/beat-link-trigger_trackinfo.jpg)
 
-Ableton Link は plmux が AV ネットワークに流しているので、Beat Link Trigger の Carabiner で Link に追従させないでください (テンポの元が 2 つになります)。
+Ableton Link は plmux が AV ネットワークに送出しています。**Beat Link Trigger の Carabiner で Link に追従させません**。テンポの送出元が2つになるためです。
 
 ## 開発者向け情報
-自分の PC の Beat Link Trigger で使う式の例です。plmux でも、ほぼ同じ書き方の式が使えます ([plmux の Clojure の式](/service/plmux#clojure-の式))。
+個人の PC の Beat Link Trigger で使用する式の例です。plmux でも、ほぼ同じ書き方の式を使用できます。詳細は [plmux の Clojure の式](/service/plmux#clojure-の式) に記載します。
 
-### OSCによるBPM情報の送信
+### OSC による BPM 情報の送信
 
 [Example: Send OSC message on each beat](https://github.com/Deep-Symmetry/beat-link-trigger/wiki/Example:-Send-OSC-message-on-each-beat)
 
-Master PlayerのExpressionを設定します.
+Master Player の Expression を設定します。
 
 Setup Expression
 
@@ -55,9 +57,9 @@ Shutdown Expression
 (osc/osc-close (:restap @locals))
 ```
 
-### OSCによる曲名情報の送信
+### OSC による曲名情報の送信
 
-Master PlayerのExpressionを設定します.
+Master Player の Expression を設定します。
 
 Setup Expression
 

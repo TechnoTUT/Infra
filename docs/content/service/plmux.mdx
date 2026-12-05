@@ -4,48 +4,48 @@ sidebar_position: 3
 ---
 
 ## plmux とは
-plmux は、[PRO DJ LINK](/service/prodjlink) で DJ 機器 (XDJ-AZ など) の再生状態を受け取り、ブラウザで見られるようにするサーバーです。\
-[Beat Link Trigger](/service/beatlinktrigger) の主な機能を、画面のないサーバーと Web の画面で動かしています。
+plmux は、[PRO DJ LINK](/service/prodjlink) で XDJ-AZ などの DJ 機器の再生状態を受信し、ブラウザで表示するサーバーです。\
+[Beat Link Trigger](/service/beatlinktrigger) の主な機能を、画面のないサーバーと Web の画面で実現しています。
 
 <RepoCard repo="TechnoTUT/plmux" />
 
-[コンテナ基盤](/compute)上で常に動いているので、DJ 機器を DJ ネットワークにつなぐだけで使えます。
+[コンテナ基盤](/compute) 上で常時稼働しているため、DJ 機器を DJ ネットワークに接続するのみで使用できます。
 
 ## 機能
 - 各デッキの曲名・アーティスト・アートワーク・BPM・波形・再生位置の表示
-- 曲の履歴 (セッションごと。CSV でダウンロードできる)
+- セッションごとの曲の履歴と、CSV でのダウンロード
 - OBS のブラウザソース用の「Now Playing」オーバーレイ
-- [Ableton Link](#ableton-link) を CDJ/XDJ のテンポマスターに追従させる (VJ ソフトなどとテンポ・小節の頭を揃える)
-- [Clojure の式](#clojure-の式)による機能の追加 (例: [dmxctl](https://github.com/TechnoTUT/dmxctl) で照明を曲に合わせる)
+- [Ableton Link](#ableton-link) の CDJ/XDJ のテンポマスターへの追従による、VJ ソフトなどとのテンポ・小節の頭の同期
+- [Clojure の式](#clojure-の式) による機能の追加。例えば [dmxctl](https://github.com/TechnoTUT/dmxctl) で照明を曲に合わせる
 
 ## 使用方法
-1. [TechnoTUT Network](/network)に接続します。
-2. ブラウザで http://plmux.svc.technotut.net へアクセスします。
+1. [TechnoTUT Network](/network) に接続します。
+2. ブラウザで http://plmux.svc.technotut.net にアクセスします。
    - `Decks`: 各デッキの状態と波形
-   - `History`: 曲の履歴。DJ の出番ごとにセッションを作ると、その間の曲だけを CSV にできます
+   - `History`: 曲の履歴。DJ の出番ごとにセッションを作成すると、その間の曲のみを CSV に出力可能
    - `Ableton Link`: Link の状態と同期のモード
-   - `Expressions`: Clojure の式の内容と実行状況 (見るだけ)
-   - `Settings`: 波形の表示形式、オーバーレイの見た目など
-3. OBS で曲名を出すときは、ブラウザソースに `http://plmux.svc.technotut.net/overlay` (1920×1080) を追加します。
+   - `Expressions`: Clojure の式の内容と実行状況。閲覧のみ
+   - `Settings`: 波形の表示形式、オーバーレイの外観など
+3. OBS で曲名を表示する場合は、ブラウザソースに1920×1080の `http://plmux.svc.technotut.net/overlay` を追加します。
 
-XDJ-AZ は **PRO DJ LINK (LINK) モード**にしてください。それ以外のモードでは、画面に警告が出ます。
+**XDJ-AZ は PRO DJ LINK の LINK モードに設定します**。それ以外のモードでは、画面に警告が表示されます。
 
 ## Ableton Link
-plmux は、CDJ/XDJ のテンポマスターのテンポと拍 (小節の頭) を Ableton Link に流します。\
-Link は **AV ネットワーク (VLAN 20)** にだけ広報しています。VJ ソフト (Resolume、TouchDesigner など) や照明ソフト (dmxctl) を動かす PC を AV ネットワークにつなぎ、Link を有効にしてください。
+plmux は、CDJ/XDJ のテンポマスターのテンポと、小節の頭を含む拍を Ableton Link に送出します。\
+Link は VLAN 20 の AV ネットワークのみに広報しています。Resolume・TouchDesigner などの VJ ソフトや、dmxctl などの照明ソフトを実行する PC を AV ネットワークに接続し、Link を有効化します。
 
-- Link のテンポを流すのは 1 つだけにしてください。個人の PC の [Beat Link Trigger](/service/beatlinktrigger) などでも Link に追従させていると、テンポの元が 2 つになります。
-- 同期のモードは `Ableton Link` タブで変えられます (`Off` / `Monitor` / `Follow CDJ Master`)。
+- **Link のテンポの送出元は1つのみにします**。個人の PC の [Beat Link Trigger](/service/beatlinktrigger) なども Link に追従させると、テンポの送出元が2つになります。
+- 同期のモードは `Ableton Link` タブで `Off`・`Monitor`・`Follow CDJ Master` から選択します。
 
 ## Clojure の式
-Beat Link Trigger の式と同じように、Clojure で機能を足せます。式は Infra リポジトリの [`k8s/manifest/plmux/expressions.clj`](https://github.com/TechnoTUT/Infra/blob/main/k8s/manifest/plmux/expressions.clj) に書きます。\
-`main` にマージすると Argo CD が配り、plmux が数十秒で読み込み直します。plmux の画面からは編集できません (画面に認証がないため)。
+Beat Link Trigger の式と同様に、Clojure で機能を追加できます。式は Infra リポジトリの [`k8s/manifest/plmux/expressions.clj`](https://github.com/TechnoTUT/Infra/blob/main/k8s/manifest/plmux/expressions.clj) に記述します。\
+`main` にマージすると Argo CD が配信し、plmux が数十秒で再読み込みします。画面に認証がないため、plmux の画面からは編集できません。
 
-いまは、dmxctl に照明の色・明るさ (波形の色と大きさ) と曲の構成 (フレーズ) を送る式が入っています。\
-書き方は [plmux の README](https://github.com/TechnoTUT/plmux#clojure-expressions) を参照してください。
+現在は、照明の色・明るさとして波形の色と大きさを、曲の構成としてフレーズを dmxctl に送信する式が入っています。\
+書き方は [plmux の README](https://github.com/TechnoTUT/plmux#clojure-expressions) に記載されています。
 
 ## 開発者向け情報
-- DJ ネットワーク (VLAN 10) と AV ネットワーク (VLAN 20) には、Multus と vxlan-cni (VXLAN) でつないでいます。
-  - plmux 本体は VLAN 10 だけ (PRO DJ LINK)。
-  - Ableton Link (Carabiner) は別の Pod で、VLAN 20 だけ。Link は Pod の全てのネットワークで広報されるため、DJ ネットワークに出さないよう分けています。
-- 構成は [構築方法](/compute/deploy#plmux) を参照してください。
+- VLAN 10 の DJ ネットワークと VLAN 20 の AV ネットワークには、Multus と vxlan-cni の VXLAN で接続しています。
+  - plmux 本体は、PRO DJ LINK のため VLAN 10 のみに接続
+  - Carabiner による Ableton Link は別の Pod で、VLAN 20 のみに接続。Link は Pod の全てのネットワークで広報されるため、DJ ネットワークに出さないよう分離
+- 構成は [構築方法](/compute/deploy#plmux) に記載します。
