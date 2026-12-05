@@ -4,7 +4,7 @@ sidebar_label: 疑似クラスタテスト
 sidebar_position: 7
 ---
 
-実機に触れずに [k8s/ansible/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible) の Playbook (`site.yml`) を検証するため、[k8s/ansible/test/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible/test) に Podman による疑似クラスタ環境を用意しています。`becky`・`packard`・`frr` の 3 つの特権 systemd コンテナを起動し、`podman exec` 経由で Ansible を実行します。
+[k8s/ansible/test/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible/test) の Podman による疑似クラスタで、[k8s/ansible/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible) の Playbook `site.yml` を実機なしで検証します。`becky`・`packard`・`frr` の3つの特権 systemd コンテナを起動し、`podman exec` 経由で Ansible を実行します。
 
 ## 構成
 
@@ -12,17 +12,22 @@ sidebar_position: 7
 | :--- | :--- | :--- |
 | `becky` | `172.31.99.200` | Control-Plane |
 | `packard` | `172.31.99.201` | Worker |
-| `frr` | `172.31.99.129` | FortiGate の代わり (iBGP, AS `64646`, route-reflector) |
+| `frr` | `172.31.99.129` | FortiGate の代替。iBGP・AS `64646`・route-reflector |
 
-Pod CIDR (`10.15.0.0/16`)、Service CIDR (`10.96.0.0/12`)、LoadBalancer の IP プール (`10.12.0.0/16`) は本番と同じです。
+Pod CIDR `10.15.0.0/16`・Service CIDR `10.96.0.0/12`・LoadBalancer の IP プール `10.12.0.0/16` は本番と同じです。
 
 ## 前提
 
-- **rootful の `podman`**: `kubeadm` と Cilium が特権・cgroup・BPF を必要とするため。
-- ホストのカーネルで `overlay` が利用できること（カーネルモジュールの読み込みや `net.*` の sysctl がホストに影響します）。
-- メモリ空き容量が 4 GB 程度あること（ノードコンテナは 1 台あたり最大 2.5 GB）。
-- `ansible-core` と `containers.podman` コレクションが導入されていること（`k8s/ansible/test/requirements.yml`）。
-- **kubeconfig はコンテナ内のものだけを使うこと**。
+- rootful の `podman`\
+  `kubeadm` と Cilium が特権・cgroup・BPF を必要とします。
+- ホストのカーネルで `overlay` が利用可能\
+  カーネルモジュールの読み込みと `net.*` の sysctl はホストに影響します。
+- メモリの空き容量 4GB 程度\
+  ノードのコンテナは1台あたり最大2.5GB を使用します。
+- `ansible-core` と `containers.podman` コレクション\
+  `k8s/ansible/test/requirements.yml` で導入します。
+- コンテナ内の kubeconfig のみを使用\
+  ホストの kubeconfig を使用すると、**本番など別のクラスタを操作する危険があります**。
 
 ## 実行手順
 
@@ -35,9 +40,9 @@ ansible-galaxy collection install -r requirements.yml
 ./run.sh stage3      # ExternalDNS (FortiGate の webhook)
 ```
 
-同じ stage を 2 回実行すると、冪等性 (`changed=0`) を確認できます。検証後は `./down.sh` でコンテナ・ネットワーク・ボリューム・イメージをすべて削除できます。
+同じ stage を2回実行すると、`changed=0` となることで冪等性を確認できます。検証後は `./down.sh` でコンテナ・ネットワーク・ボリューム・イメージを全て削除します。
 
-コンテナ内の `kubectl` や FRR の BGP 状態は次のように確認します。
+コンテナ内の `kubectl` と FRR の BGP の状態は次のコマンドで確認します。
 
 ```bash
 sudo podman exec becky kubectl get pods -A
@@ -47,22 +52,26 @@ sudo podman exec frr vtysh -c 'show ip bgp'
 
 ## 検証できること・できないこと
 
-- **検証できること**: `kubeadm init` / `join`、Pod / Service の CIDR、Cilium (`kube-proxy` 置き換え、Ingress、LB IP プール)、BGP (FRR での経路確認)、Argo CD、ExternalDNS のチャートと webhook のサイドカーが入ること
-- **検証できないこと**: 実機の VLAN、FortiGate へのレコードの書き込み (FortiGate がないため webhook は Ready にならない)、Multus の L2 通信、NFS provisioner の実動作 (NFS サーバがない)、`marie` (`packard` と同じ設定)
+| 区分 | 項目 |
+| :--- | :--- |
+| 検証可能 | `kubeadm init`・`join`、Pod・Service の CIDR、Cilium の `kube-proxy` 置き換え・Ingress・LB IP プール、FRR での BGP の経路、Argo CD、ExternalDNS のチャートと webhook のサイドカーの導入 |
+| 検証不可 | 実機の VLAN、FortiGate へのレコードの書き込み、Multus の L2 通信、NFS provisioner の実動作、`marie` |
+
+FortiGate が存在しないため、webhook は Ready になりません。NFS サーバも存在しないため、NFS provisioner は動作しません。`marie` は `packard` と同じ設定のため対象外です。
 
 ## テスト用の上書き
 
-コンテナ固有の事情に対処するため、`k8s/ansible/test/vars.yml` で次の変数を上書きしています。
+コンテナ固有の制約に対処するため、`k8s/ansible/test/vars.yml` で次の変数を上書きします。
 
 | 変数 | 理由 |
 | :--- | :--- |
-| `common_disable_swap`, `kubelet_fail_swap_on` | ホストの swap を止めないため |
+| `common_disable_swap`, `kubelet_fail_swap_on` | ホストの swap を無効化しないため |
 | `common_kernel_modules`, `common_sysctls` | RHEL 系のホストカーネルには `br_netfilter` がないため |
-| `kubeadm_ignore_preflight_errors` | 上記に伴う preflight チェックの無視 |
+| `kubeadm_ignore_preflight_errors` | 上記に伴う preflight チェックを無視するため |
 | `argocd_network_policy` | 入れ子のコンテナでは NetworkPolicy 下の probe が通らないため |
-| `node_dns_servers` | テストを実行する環境から TUT の DNS サーバに届かないため、公開 DNS を使用 |
-| `argocd_root_include` | メモリ節約のため、`root` から作る Application を一部 (`cam1`, `dmx`) に限定 |
+| `node_dns_servers` | テストの実行環境から TUT の DNS サーバに到達できないため。公開 DNS を使用 |
+| `argocd_root_include` | メモリを節約するため。`root` から作成する Application を `cam1`・`dmx` のみに限定 |
 
 ## CI での自動実行
 
-`k8s/ansible/` を変更する PR と `main` への push では、GitHub Actions ([.github/workflows/ansible-test.yaml](https://github.com/TechnoTUT/Infra/blob/main/.github/workflows/ansible-test.yaml)) が ubuntu ランナー上で同じ手順を自動実行します。Actions の画面から手動実行 (`workflow_dispatch`) も可能です。
+`k8s/ansible/` を変更する PR と `main` への push では、GitHub Actions の [.github/workflows/ansible-test.yaml](https://github.com/TechnoTUT/Infra/blob/main/.github/workflows/ansible-test.yaml) が ubuntu ランナー上で同じ手順を自動実行します。Actions の画面から `workflow_dispatch` で手動実行することもできます。

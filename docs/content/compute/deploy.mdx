@@ -5,7 +5,7 @@ sidebar_position: 2
 ---
 
 ## Special thanks
-[@launchpencil](https://github.com/launchpencil): Kubernetes入門支援
+[@launchpencil](https://github.com/launchpencil): Kubernetes の入門支援
 
 ## 環境
 Operating System: Debian GNU/Linux 13, AlmaLinux 10
@@ -26,32 +26,32 @@ Clusters: 2 (`main`: becky, packard, marie / `nas`: ongeki)
 | Pod CIDR | 10.15.0.0/16, 10.13.0.0/16 |
 | Service CIDR (ClusterIP) | 10.96.0.0/12  |
 | LoadBalancer IP | 10.12.0.0/16, 10.14.0.0/24 |
-| Cluster Mesh | `main` (ID 1) と `nas` (ID 2)。clustermesh-apiserver はノードの IP の 32379 番 (NodePort) |
-| ノードの DNS | 192.168.99.129 (FortiGate の dmz。nas は 192.168.98.1) |
+| Cluster Mesh | ID 1 の `main` と ID 2 の `nas`。clustermesh-apiserver はノードの IP の NodePort 32379番 |
+| ノードの DNS | FortiGate の dmz の 192.168.99.129。nas は 192.168.98.1 |
 | ストレージ | NFS, local PV |
 | GitOps | Argo CD |
-| コンテナレジストリ | クラスタ内 (`registry.svc.technotut.net`) |
+| コンテナレジストリ | クラスタ内の `registry.svc.technotut.net` |
 | CI | self-hosted runner |
 
 ## 構築の流れ
-構築は [k8s/ansible/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible) の Ansible で行います。
-管理用のマシンから SSH で実行し、ノードには Ansible を入れません (ノードを最小かつ同一の構成に保つため)。
-バージョン、CIDR、BGP のピアなどの設定は `inventory/group_vars/all/main.yml` に集約しています。
+[k8s/ansible/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible) の Ansible で構築します。
+管理用のマシンから SSH で実行し、ノードには Ansible をインストールしません。ノードを最小かつ同一の構成に保つためです。
+バージョン・CIDR・BGP のピアなどの設定は `inventory/group_vars/all/main.yml` に集約しています。
 
-1. 事前準備 (手動): 管理用ネットワーク
+1. 管理用ネットワークの手動での事前準備
 2. Ansible の準備
 3. Ansible の実行
-4. ルーター (FortiGate) の BGP 設定
+4. ルーターである FortiGate の BGP 設定
 5. 動作確認
-6. 任意: Multus、ExternalDNS、KubeVirt、NAS (ongeki)
+6. 任意の設定。Multus・ExternalDNS・KubeVirt・NAS の ongeki
 
 ## 1. 事前準備
-### ネットワーク (管理用 VLAN は手動)
-各ノードの NIC と、管理用の VLAN 100 (IP アドレス、ゲートウェイ、DNS) は手動で設定します。この設定がないと、Ansible でノードに接続できません。
+### ネットワーク
+各ノードの NIC と、管理用の VLAN 100 の IP アドレス・ゲートウェイ・DNS は手動で設定します。この設定がない場合、Ansible でノードに接続できません。
 
-VLAN 10・20・30・40・42〜45 は、ノードにトランクやブリッジを作らず、vxlan-cni が VXLAN でつなぎます。
+VLAN 10・20・30・40・42〜45 は、ノードにトランクやブリッジを作成せず、vxlan-cni が VXLAN で接続します。
 
-`/etc/network/interfaces` の例 (becky。packard と marie は NIC 名が `enp2s0`) です。
+becky の `/etc/network/interfaces` の例を示します。packard と marie は NIC 名が `enp2s0` です。
 ```
 source /etc/network/interfaces.d/*
 
@@ -71,13 +71,13 @@ iface eno1.100 inet static
         dns-nameservers 192.168.99.129
         dns-search srv.utone.technotut.net
 ```
-`vlan` パッケージが必要です (`apt install vlan`)。
+`vlan` パッケージが必要です。`apt install vlan` でインストールします。
 
 ### NFS サーバ
-becky の NFS サーバ (`/nfs`) は Ansible の `nfs` ロールが設定します。手動の作業は不要です。
+becky の NFS サーバ `/nfs` は Ansible の `nfs` ロールが設定します。手動の作業は不要です。
 
 ## 2. Ansible の準備
-管理用のマシンで実行します。ノードには `technotut` ユーザーで鍵認証の SSH ができ、sudo がパスワードなしで使える必要があります。
+管理用のマシンで実行します。ノードには `technotut` ユーザーで鍵認証の SSH が可能で、sudo をパスワードなしで実行できる必要があります。
 ```bash
 pip install ansible-core
 git clone https://github.com/TechnoTUT/Infra.git
@@ -85,7 +85,7 @@ cd Infra/k8s/ansible
 ansible-galaxy collection install -r requirements.yml
 ```
 
-Secret は Ansible Vault で暗号化します。パスワードは Git に入れず、管理用マシンの `~/.vault_pass` に置きます。
+Secret は Ansible Vault で暗号化します。パスワードは Git に含めず、管理用マシンの `~/.vault_pass` に配置します。
 ```bash
 install -m 600 /dev/null ~/.vault_pass
 $EDITOR ~/.vault_pass
@@ -102,24 +102,24 @@ ansible-playbook playbooks/site.yml
 
 | ロール | 内容 |
 |--------|------|
-| common | 不要パッケージの削除 (Docker、host の bind9 など)、ノードの DNS設定、swap 無効化、カーネルモジュール、sysctl、nfs-common |
+| common | Docker・ホストの bind9 などの不要なパッケージの削除、ノードの DNS 設定、swap の無効化、カーネルモジュール、sysctl、nfs-common |
 | containerd | containerd.io のインストール |
-| nfs | becky を NFS サーバにする (`/nfs`) |
+| nfs | becky を NFS サーバ `/nfs` として構築 |
 | kubeadm | kubelet・kubeadm・kubectl のインストール、`kubeadm init`、`kubeadm join` |
-| vxlan_cni | vxlan-cni のプラグイン (`/opt/cni/bin/vxlan`) と DHCP デーモン (`cni-dhcp.service`) のインストール |
-| addons | Helm、Cilium、Multus と NAD (vxlan-cni を含む)、NFS provisioner、KubeVirt と CDI の operator、Argo CD と親の Application (`root`)、ExternalDNS (FortiGate の webhook) |
+| vxlan_cni | vxlan-cni のプラグイン `/opt/cni/bin/vxlan` と DHCP デーモン `cni-dhcp.service` のインストール |
+| addons | Helm、Cilium、Multus と vxlan-cni の NAD、NFS provisioner、KubeVirt と CDI の operator、Argo CD と親の Application `root`、ExternalDNS と FortiGate の webhook |
 
-`kubeadm init` は Pod CIDR を `10.15.0.0/16`、Service CIDR (ClusterIP) を `10.96.0.0/12` で作成します。kube-proxy は Cilium で置き換えるため入れません。
+`kubeadm init` は Pod CIDR を `10.15.0.0/16`、ClusterIP の Service CIDR を `10.96.0.0/12` で作成します。kube-proxy は Cilium で置き換えるため、インストールしません。
 
 ### LoadBalancer の IP
-LoadBalancer の IP は、Cilium の IP プール (`10.12.0.0/16`) から割り当てます。用途ごとにプールを分けています。
+LoadBalancer の IP は、Cilium の IP プール `10.12.0.0/16` から割り当てます。用途ごとにプールを分割しています。
 
-| プール | 範囲 | 使う Service |
+| プール | 範囲 | 使用する Service |
 |---|---|---|
 | `default` | `10.12.0.1` 〜 `10.12.63.255` | IP を指定しない Service |
 | `static` | `10.12.64.0` 〜 `10.12.255.254` | IP を固定する Service |
 
-IP を固定する Service は、`loadBalancerIP` で IP を指定し、`lbipam.technotut.net/static: "true"` のラベルを付けます。ラベルがないと、`static` の範囲の IP は割り当てられません。
+IP を固定する Service は、`loadBalancerIP` で IP を指定し、`lbipam.technotut.net/static: "true"` のラベルを付与します。ラベルがない場合、`static` の範囲の IP は割り当てられません。
 ```yaml
 metadata:
   labels:
@@ -128,21 +128,21 @@ spec:
   type: LoadBalancer
   loadBalancerIP: 10.12.77.252
 ```
-プールを分けているのは、IP を指定しない Service が、他の Service の固定 IP を先に取ってしまうのを防ぐためです。
+プールを分割する理由は、IP を指定しない Service が、他の Service の固定 IP を先に取得することを防ぐためです。
 
-## 4. ルーター (FortiGate) の BGP 設定
+## 4. ルーターである FortiGate の BGP 設定
 Cilium は、LoadBalancer の IP と Pod CIDR を BGP で広報します。
 
-AS 番号は全体で `64646` (iBGP)、相手は FortiGate です。
+AS 番号は全体で `64646` の iBGP とし、ピアは FortiGate です。
 
-| クラスタ | ノード | 相手 | 広報する範囲 |
+| クラスタ | ノード | ピア | 広報する範囲 |
 |---|---|---|---|
-| `main` | becky, packard, marie | 192.168.99.129 (`dmz`) | `10.12.0.0/16`、`10.15.0.0/16` |
-| `nas` | ongeki | 192.168.98.1 (`port9`) | `10.14.0.0/24`、`10.13.0.0/16` |
+| `main` | becky, packard, marie | `dmz` の 192.168.99.129 | `10.12.0.0/16`、`10.15.0.0/16` |
+| `nas` | ongeki | `port9` の 192.168.98.1 | `10.14.0.0/24`、`10.13.0.0/16` |
 
-iBGP では、受け取った経路を他の iBGP ピアに再広報しないため、FortiGate 側でノードを route reflector client にします。
+iBGP では受信した経路を他の iBGP ピアに再広報しないため、FortiGate 側でノードを route reflector client にします。
 
-設定例:
+設定例を示します。
 ```
 config router bgp
     set as 64646
@@ -168,18 +168,18 @@ end
 ```
 
 ### FortiGate の Kubernetes SDN コネクタ
-FortiGate は Kubernetes の API から Service の IP を取得し、動的アドレス (`k8s-svc`、`k8s-ingress`、`k8s-nas-svc`) としてポリシーに使います。コネクタはクラスタごとに作ります。
+FortiGate は Kubernetes の API から Service の IP を取得し、動的アドレス `k8s-svc`・`k8s-ingress`・`k8s-nas-svc` としてポリシーに使用します。コネクタはクラスタごとに作成します。
 
-`k8s-svc` には全 Service の IP が入るため、アプリケーションごとのポリシーの宛先には使いません。アプリケーションごとのポリシーでは、fortigate-operator の `FirewallAddress` (`serviceRef`) で、その Service の LB IP だけを宛先にします ([fortigate-operator の実装](/compute/fortigate-operator) を参照)。
+`k8s-svc` には全 Service の IP が含まれるため、アプリケーションごとのポリシーの宛先には使用しません。アプリケーションごとのポリシーでは、fortigate-operator の `FirewallAddress` の `serviceRef` で、その Service の LB IP のみを宛先にします。詳細は [fortigate-operator の実装](/compute/fortigate-operator) に記載します。
 
 | コネクタ | クラスタ | API |
 |---|---|---|
 | `kubernetes` | `main` | `192.168.99.200:6443` |
 | `kubernetes-nas` | `nas` | `192.168.98.2:6443` |
 
-Ansible (`addons` の `fortigate-sdn.yml`) が、各クラスタに読み取りだけの ServiceAccount `kube-system/fortigate-sdn` と、期限のないトークンの Secret `fortigate-sdn-token` を作ります。権限は [Fortinet の手順](https://docs.fortinet.com/document/fortigate/latest/administration-guide/508319/private-cloud-k8s-sdn-connector) と同じ (pods、namespaces、nodes、services の get / watch / list) です。
+Ansible の `addons` の `fortigate-sdn.yml` が、各クラスタに読み取り専用の ServiceAccount `kube-system/fortigate-sdn` と、期限のないトークンの Secret `fortigate-sdn-token` を作成します。権限は [Fortinet の手順](https://docs.fortinet.com/document/fortigate/latest/administration-guide/508319/private-cloud-k8s-sdn-connector) と同じく、pods・namespaces・nodes・services の get・watch・list です。
 
-トークンは Ansible の出力に出しません。各クラスタの control plane (becky、ongeki) で取り出して FortiGate に入れます。クラスタを作り直すとトークンも変わるので、入れ直してください。
+トークンは Ansible の出力に表示しません。各クラスタの control plane である becky・ongeki で取得し、FortiGate に設定します。クラスタを再作成するとトークンも変わるため、再設定します。
 ```bash
 kubectl -n kube-system get secret fortigate-sdn-token -o jsonpath='{.data.token}' | base64 -d
 ```
@@ -208,21 +208,21 @@ kubectl get pods -A
 kubectl get ciliumbgpclusterconfigs
 kubectl -n argocd get applications
 ```
-Argo CD は LoadBalancer の IP でアクセスできます。初期パスワードは次で取得します。
+Argo CD には LoadBalancer の IP でアクセスできます。初期パスワードは次のコマンドで取得します。
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d
 ```
-`cd.svc.technotut.net` にアクセスして `admin` ユーザでログインできるか確認します。
+`cd.svc.technotut.net` にアクセスし、`admin` ユーザーでログインできることを確認します。
 
 ## 6. 任意の設定
 ### Multus
-PRO DJ LINK や Ableton Link のネットワークと L2 で接続する場合に使います。Multus は Ansible で導入します (`multus_enabled`)。VLAN へは vxlan-cni の NAD (`kube-public/vxlan`) でつなぎます。以前の `vlan10-bridge`・`vlan20-bridge` (トランクと br10・br20) は廃止しました。
+PRO DJ LINK や Ableton Link のネットワークと L2 で接続する場合に使用します。Multus は `multus_enabled` を有効化して Ansible で導入します。VLAN へは vxlan-cni の NAD `kube-public/vxlan` で接続します。トランクと br10・br20 を使用する以前の `vlan10-bridge`・`vlan20-bridge` は廃止しました。
 
-Cilium は既定で、他の CNI の設定ファイルを `*.cilium_bak` に退避します。Multus の設定 (`/etc/cni/net.d/00-multus.conflist`) も退避されて、Pod に `net1` のようなインターフェースが付かなくなります。そのため、`multus_enabled: true` のときは Cilium の `cni.exclusive` を `false` にしています。  
-構築済みのクラスタでこの設定を変えたときは、Multus を再起動して設定ファイルを作り直します (`kubectl -n kube-system rollout restart ds/kube-multus-ds`)。
+Cilium は既定で、他の CNI の設定ファイルを `*.cilium_bak` に退避します。Multus の設定 `/etc/cni/net.d/00-multus.conflist` も退避され、Pod に `net1` のようなインターフェースが付与されなくなります。そのため、`multus_enabled: true` の場合は Cilium の `cni.exclusive` を `false` にしています。\
+構築済みのクラスタでこの設定を変更した場合は、`kubectl -n kube-system rollout restart ds/kube-multus-ds` で Multus を再起動し、設定ファイルを再作成します。
 
-### vxlan-cni (VLAN を Pod の manifest で選ぶ)
-[vxlan-cni](https://github.com/TechnoTUT/vxlan-cni) は、Pod を VXLAN 経由で任意の VLAN につなぐ CNI プラグインです。Pod の manifest に VLAN の番号を書くだけで、その VLAN につながります。VLAN は FortiGate との間の VXLAN (VNI = VLAN ID) で運ぶので、ノードのトランクや VLAN の設定は要りません。
+### vxlan-cni
+[vxlan-cni](https://github.com/TechnoTUT/vxlan-cni) は、Pod を VXLAN 経由で任意の VLAN に接続する CNI プラグインです。Pod の manifest に VLAN の番号を記述するのみで、その VLAN に接続できます。VLAN は FortiGate との間の VXLAN で伝送し、VNI は VLAN ID と同じです。そのため、ノードのトランクや VLAN の設定は不要です。
 
 ```yaml
 metadata:
@@ -247,30 +247,30 @@ flowchart LR
 
 | 項目 | 内容 |
 |---|---|
-| NAD | `kube-public/vxlan` の 1 つだけ (main と nas の両方のクラスタ)。VLAN は Pod の `cni-args` の `vlan` で選ぶ |
-| 選べる VLAN | VLAN 10 (DJ) と 20 (AV) (`vxlan_cni_allowed_vlans`)。それ以外はプラグインが拒否する |
-| アドレス | `dhcp` IPAM で、その VLAN の DHCP サーバ (FortiGate) から受け取る。DHCP の経路にあるデフォルトルートは捨てる (デフォルトルートは Cilium の `eth0`) |
-| VTEP | Pod を作ったノードに、`vxlan<VLAN>` とブリッジ `vxbr<VLAN>` をプラグインが作る。その VLAN の Pod がいなくなると消す |
-| MTU | 1450 (`dmz`・`port9` の 1500 から VXLAN の 50 を引いた値) |
-| ノード間 | FortiGate は同じ VXLAN インターフェースの相手どうしを中継しないため、main の NAD の `peers` に main の全ノードの IP (`node_ip`) を入れている |
+| NAD | `kube-public/vxlan` の1つのみ。main と nas の両方のクラスタに配置。VLAN は Pod の `cni-args` の `vlan` で選択 |
+| 選択可能な VLAN | `vxlan_cni_allowed_vlans` で指定した VLAN 10・20・30・40・42〜45。それ以外はプラグインが拒否 |
+| アドレス | `dhcp` IPAM で、その VLAN の DHCP サーバである FortiGate から取得。DHCP のデフォルトルートは破棄し、Cilium の `eth0` をデフォルトルートとする |
+| VTEP | Pod を作成したノードに、プラグインが `vxlan<VLAN>` とブリッジ `vxbr<VLAN>` を作成。その VLAN の Pod がなくなると削除 |
+| MTU | 1450。`dmz`・`port9` の1500から VXLAN の50を差し引いた値 |
+| ノード間 | FortiGate は同じ VXLAN インターフェースの対向同士を中継しないため、main の NAD の `peers` に main の全ノードの `node_ip` を指定 |
 
-Ansible の `vxlan_cni` ロールがプラグインと DHCP デーモン (`cni-dhcp.service`) を全ノードに入れ、`addons` ロールが NAD を作ります。
+Ansible の `vxlan_cni` ロールがプラグインと DHCP デーモン `cni-dhcp.service` を全ノードにインストールし、`addons` ロールが NAD を作成します。
 
 #### FortiGate の設定
-VLAN 10・20・30・40・42〜45 は、VLAN インターフェースと VXLAN インターフェースを software switch (`sw10`, `sw20`) にまとめています。ゲートウェイの IP アドレス、DHCP サーバ、DNS サーバ、ポリシーは software switch に付いています (VLAN 10 のキャプティブポータルも `sw10` にあります)。
+VLAN 10・20・30・40・42〜45 は、VLAN インターフェースと VXLAN インターフェースを `sw10`・`sw20` などの software switch にまとめています。ゲートウェイの IP アドレス・DHCP サーバ・DNS サーバ・ポリシーは software switch に設定しています。VLAN 10 のキャプティブポータルも `sw10` に設定しています。
 
 | software switch | メンバー | VXLAN の相手 |
 |---|---|---|
 | `sw10` (DJ, `10.10.0.1/20`) | `VLAN10`、`vxlan10` (`dmz`, VNI 10)、`vxlan10-nas` (`port9`, VNI 10010) | main の全ノード、ongeki |
 | `sw20` (AV, `10.10.16.1/20`) | `VLAN20`、`vxlan20` (`dmz`, VNI 20)、`vxlan20-nas` (`port9`, VNI 10020) | main の全ノード、ongeki |
 
-- FortiGate は VNI ごとに VXLAN インターフェースを 1 つしか作れず、VXLAN インターフェースは紐づけたインターフェースからしか送信しません。そのため `port9` の先の ongeki には別の VNI を使い、nas の NAD に `vniOffset: 10000` を入れています (`vxlan_cni_vni_offset`)。main と nas の Pod の間は、software switch がメンバーの間を中継します。
-- ポリシーのアドレスは `VLAN10 subnet`・`VLAN20 subnet` (ipmask) です。
+- FortiGate は VNI ごとに VXLAN インターフェースを1つのみ作成でき、VXLAN インターフェースは紐付けたインターフェースからのみ送信します。そのため `port9` の先の ongeki には別の VNI を使用し、`vxlan_cni_vni_offset` で nas の NAD に `vniOffset: 10000` を設定しています。main と nas の Pod の間は、software switch がメンバー間で中継します。
+- ポリシーのアドレスは ipmask の `VLAN10 subnet`・`VLAN20 subnet` です。
 
 #### VLAN を追加する手順
-VLAN 10・20・30・40・42〜45 の移行と同じ手順です。FortiOS は手順を拒否すると途中で止まるので、先に FortiGate VM などで試してください。
+VLAN 10・20・30・40・42〜45 の移行と同じ手順です。**FortiOS は手順を拒否すると途中で停止するため、先に FortiGate VM などで検証します**。
 
-1. 影響のない準備: VXLAN インターフェース (`dmz` と `port9` に 1 つずつ)、メンバーが VXLAN だけの software switch、ポリシー用の ipmask のアドレスを作ります。
+1. 影響のない準備として、`dmz` と `port9` に1つずつの VXLAN インターフェース、メンバーが VXLAN のみの software switch、ポリシー用の ipmask のアドレスを作成します。
    ```
    config system vxlan
        edit "vxlan30"
@@ -292,30 +292,30 @@ VLAN 10・20・30・40・42〜45 の移行と同じ手順です。FortiOS は手
        next
    end
    ```
-2. 切り替え (数秒止まる): ポリシーのインターフェースとアドレスを software switch と新しいアドレスに変え、古い `VLAN30 address` を消します。DHCP サーバと DNS サーバを software switch に移し、VLAN インターフェースの IP アドレスを外してから software switch のメンバーに加え、software switch に IP アドレスを付けます。
-3. ゲートウェイの MAC アドレスが変わる (software switch はメンバーのうち最も小さい MAC を使う) ので、FortiGate から VLAN の未使用のアドレスに ping して ARP をブロードキャストし、端末の ARP キャッシュを更新します。FortiOS は IP アドレスを付けても Gratuitous ARP を送りません。
-4. `vxlan_cni_allowed_vlans` に VLAN の番号を足して、NAD を反映します (main と nas の両方)。`site.yml` 全体を流さなくても、`ansible control_plane -i inventory/hosts.yml -m ansible.builtin.include_role -a "name=addons tasks_from=vxlan-nad"` (nas は `-i inventory/nas.yml`) で足ります。
-5. fortigate-operator が管理するポリシー (`k8s/manifest/*/firewallpolicy.yaml`) がその VLAN のインターフェースを参照しているときは、手順 2 の直後に、マニフェストの `srcintf` と `srcaddr` を `swNN` と `VLANnn subnet` に変えてマージします。VLAN インターフェースが software switch のメンバーになると、ポリシーでは使えなくなるためです (cam1・cam2 が該当)。
-6. AI チャットの `vlan_probe` から診断したいときは、infra-assistant の `app/netdiag.py` の `NETPROBE_VLANS` に VLAN とゲートウェイを足します (DHCP サーバがある VLAN だけ)。
+2. 切り替えます。通信が数秒停止します。ポリシーのインターフェースとアドレスを software switch と新しいアドレスに変更し、古い `VLAN30 address` を削除します。DHCP サーバと DNS サーバを software switch に移し、VLAN インターフェースの IP アドレスを削除してから software switch のメンバーに追加し、software switch に IP アドレスを設定します。
+3. software switch はメンバーのうち最小の MAC を使用するため、ゲートウェイの MAC アドレスが変わります。FortiGate から VLAN の未使用のアドレスに ping して ARP をブロードキャストし、端末の ARP キャッシュを更新します。FortiOS は IP アドレスを設定しても Gratuitous ARP を送信しません。
+4. `vxlan_cni_allowed_vlans` に VLAN の番号を追加し、main と nas の両方で NAD を反映します。`site.yml` 全体を実行せずに、`ansible control_plane -i inventory/hosts.yml -m ansible.builtin.include_role -a "name=addons tasks_from=vxlan-nad"` で反映できます。nas では `-i inventory/nas.yml` を指定します。
+5. fortigate-operator が管理する `k8s/manifest/*/firewallpolicy.yaml` のポリシーがその VLAN のインターフェースを参照している場合は、手順2の直後にマニフェストの `srcintf` と `srcaddr` を `swNN` と `VLANnn subnet` に変更してマージします。VLAN インターフェースが software switch のメンバーになると、ポリシーで使用できなくなるためです。cam1・cam2 が該当します。
+6. AI チャットの `vlan_probe` で診断する場合は、infra-assistant の `app/netdiag.py` の `NETPROBE_VLANS` に VLAN とゲートウェイを追加します。対象は DHCP サーバのある VLAN のみです。
 
-- 使用中の (software switch のメンバーの) VXLAN インターフェースの `remote-ip` は変えられません。ノードを追加するときは、VXLAN インターフェースを一度 software switch から外し、`remote-ip` を変えて戻します。その間、VXLAN の Pod の通信が止まり、ゲートウェイの MAC が変わることがあります。
-- ポリシーが参照しているアドレスは型を変えられないため、新しいアドレスを作って付け替えます。
-- VXLAN のカプセル化と software switch の転送は、FortiGate 100D では CPU で処理されます。流量の多い VLAN で使うときは、FortiGate の CPU 使用率を確認してください。
+- software switch のメンバーとして使用中の VXLAN インターフェースは、`remote-ip` を変更できません。ノードを追加する場合は、VXLAN インターフェースを一度 software switch から外し、`remote-ip` を変更して戻します。その間、VXLAN の Pod の通信が停止し、ゲートウェイの MAC が変わる場合があります。
+- ポリシーが参照しているアドレスは型を変更できないため、新しいアドレスを作成して付け替えます。
+- VXLAN のカプセル化と software switch の転送は、FortiGate 100D では CPU で処理されます。流量の多い VLAN で使用する場合は、FortiGate の CPU 使用率を確認します。
 - 動作確認の結果は [vxlan-cni の test/fortigate](https://github.com/TechnoTUT/vxlan-cni/tree/main/test/fortigate) にあります。
 
 ### DNS (ExternalDNS と FortiGate)
-`svc.technotut.net` ゾーンは FortiGate の DNS データベース (`config system dns-database`) に置きます。ExternalDNS が Service・Ingress・DNSEndpoint のレコードを、webhook ([TechnoTUT/external-dns-fortigate-webhook](https://github.com/TechnoTUT/external-dns-fortigate-webhook)) を通して FortiGate の REST API で書き換えます。Ansible の `dns` ロールが導入します。
+`svc.technotut.net` ゾーンは FortiGate の DNS データベース `config system dns-database` に配置します。ExternalDNS が Service・Ingress・DNSEndpoint のレコードを、webhook の [TechnoTUT/external-dns-fortigate-webhook](https://github.com/TechnoTUT/external-dns-fortigate-webhook) を介して FortiGate の REST API で更新します。Ansible の `dns` ロールが導入します。詳細は [ExternalDNS の実装](/compute/externaldns) に記載します。
 
 | 項目 | 内容 |
 |---|---|
-| ゾーン | 正引きは `svc.technotut.net`。逆引きは `12.10.in-addr.arpa` (`main` の LoadBalancer) と `0.14.10.in-addr.arpa` (`nas` の LoadBalancer)。PTR は webhook が A レコードから作ります |
-| 所有者 | FortiGate の `dns-entry` には TXT が置けないため、ExternalDNS は `registry: noop` で動かします。ゾーンは webhook 専用です。FortiGate に手で書いたエントリは消えます |
-| 固定のレコード | `inventory/group_vars/all/main.yml` の `dns_static_records` に書きます。Ansible が DNSEndpoint (`external-dns` の `static-records`) にします |
-| クラスタ内の Pod | CoreDNS が `svc.technotut.net` を FortiGate (`192.168.99.129`) に問い合わせます |
-| API キー | Ansible Vault の `vault_externaldns_fortigate_token`。Git に平文で置きません |
-| イメージ | `ghcr.io/technotut/external-dns-fortigate-webhook` (`externaldns_webhook_tag`)。DNS がクラスタ内のレジストリに依存しないよう、GHCR から取得します |
+| ゾーン | 正引きは `svc.technotut.net`。逆引きは `main` の LoadBalancer の `12.10.in-addr.arpa` と、`nas` の LoadBalancer の `0.14.10.in-addr.arpa`。PTR は webhook が A レコードから作成 |
+| 所有者 | FortiGate の `dns-entry` には TXT を登録できないため、ExternalDNS は `registry: noop` で動作。ゾーンは webhook 専用。FortiGate に手動で追加したエントリは削除される |
+| 固定のレコード | `inventory/group_vars/all/main.yml` の `dns_static_records` に記述。Ansible が `external-dns` の DNSEndpoint `static-records` として配置 |
+| クラスタ内の Pod | CoreDNS が `svc.technotut.net` を FortiGate の `192.168.99.129` に問い合わせる |
+| API キー | Ansible Vault の `vault_externaldns_fortigate_token`。Git に平文で配置しない |
+| イメージ | `ghcr.io/technotut/external-dns-fortigate-webhook`。タグは `externaldns_webhook_tag`。DNS がクラスタ内のレジストリに依存しないよう、GHCR から取得 |
 
-FortiGate の設定 (実際の設定に合わせて調整してください):
+FortiGate の設定例を示します。実際の設定に合わせて調整します。
 ```
 # REST API 管理者 (ExternalDNS の webhook 用)
 config system accprofile
@@ -337,7 +337,7 @@ config system api-user
         end
     next
 end
-execute api-user generate-key externaldns    # 出力を vault_externaldns_fortigate_token に入れる
+execute api-user generate-key externaldns    # 出力を vault_externaldns_fortigate_token に設定
 # Pod から REST API (HTTPS) と DNS に届くようにする
 config system interface
     edit "dmz"
@@ -366,48 +366,48 @@ config system dns-database
 end
 ```
 
-以前は `svc.technotut.net` をクラスタ内の bind9 (`10.12.0.0`) で提供し、FortiGate はゾーンを bind9 に転送していました。2026-11-18 にこの構成へ移行し、bind9 は削除しました。DNS サーバに `10.12.0.0` を直接指定しているクライアントは、FortiGate (各 VLAN のゲートウェイ。DHCP で配られるもの) に変えてください。
+以前は `svc.technotut.net` をクラスタ内の bind9 `10.12.0.0` で提供し、FortiGate はゾーンを bind9 に転送していました。2026-11-18 にこの構成へ移行し、bind9 は削除しました。DNS サーバに `10.12.0.0` を直接指定しているクライアントは、DHCP で配布される各 VLAN のゲートウェイの FortiGate に変更します。
 
-FortiGate のゾーンは `authoritative enable` (既定値) で使います。この設定では、ゾーンにない名前に NXDOMAIN を返し、`forwarder` は使われません。
+FortiGate のゾーンは既定値の `authoritative enable` で使用します。この設定では、ゾーンにない名前に NXDOMAIN を返し、`forwarder` は使用されません。
 
 ### KubeVirt
-VM を動かすときのために、KubeVirt と CDI を Ansible で導入している (`kubevirt_enabled: true`)。\
-以前は BLT (Beat Link Trigger) を VM で動かしていたが、[plmux](#plmux) に置き換えて、一度削除した。utone-linux のイメージを VM で起動して動作を確かめるために、再び入れた。常時動かす VM はない。
+VM を実行するため、`kubevirt_enabled: true` で KubeVirt と CDI を Ansible で導入しています。\
+以前は Beat Link Trigger (BLT) を VM で実行していましたが、[plmux](#plmux) に置き換えて一度削除しました。utone-linux のイメージを VM で起動して動作を確認するため、再び導入しました。常時稼働する VM はありません。
 
 | コンポーネント | 内容 |
 |---|---|
-| KubeVirt | operator と CR。メモリ節約のため、制御コンポーネントは 1 レプリカ (`infra.replicas: 1`) |
-| CDI | operator のみ。CDI の CR は Argo CD の `cdi-config` が管理する (`k8s/manifest/infrastructure/cdi/`) |
+| KubeVirt | operator と CR。メモリを節約するため、制御コンポーネントは `infra.replicas: 1` で1レプリカ |
+| CDI | operator のみ。CDI の CR は Argo CD の `cdi-config` が `k8s/manifest/infrastructure/cdi/` で管理 |
 | virtctl | becky の `/usr/local/bin/virtctl` |
 
-- ノードで `/dev/kvm` が使えること。使えないノードでは、KubeVirt の CR の `developerConfiguration.useEmulation: true` で動くが、極端に遅い。
-- operator は Ansible (`site.yml`) が入れる。Argo CD は CDI の CR だけを管理するので、`main` にマージしただけでは operator は入らない。
-- メモリを使うので、VM が要らないときは `kubevirt_enabled: false` にして、operator を消してよい。
+- ノードで `/dev/kvm` が使用可能である必要があります。使用できないノードでは KubeVirt の CR の `developerConfiguration.useEmulation: true` で動作しますが、極端に低速です。
+- operator は Ansible の `site.yml` がインストールします。Argo CD は CDI の CR のみを管理するため、`main` へのマージのみでは operator はインストールされません。
+- メモリを消費するため、VM が不要な場合は `kubevirt_enabled: false` にして operator を削除して構いません。
 
 ### plmux
-PRO DJ LINK のモニター・曲履歴・Ableton Link・Clojure の式のサーバー [TechnoTUT/plmux](https://github.com/TechnoTUT/plmux) を、`main` のクラスタで動かす。使い方は [plmux](/service/plmux)。
+PRO DJ LINK のモニター・曲履歴・Ableton Link・Clojure の式のサーバー [TechnoTUT/plmux](https://github.com/TechnoTUT/plmux) を、`main` のクラスタで実行します。使い方は [plmux](/service/plmux) に記載します。
 
 | 項目 | 内容 |
 |---|---|
-| manifest | [`k8s/manifest/plmux/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/plmux) (kustomize)。Argo CD の Application `plmux` は [`k8s/manifest/apps/plmux.yaml`](https://github.com/TechnoTUT/Infra/blob/main/k8s/manifest/apps/plmux.yaml) |
-| イメージ | `ghcr.io/technotut/plmux:<バージョン>` (public。plmux のタグ `v*` で GitHub Actions がビルドする)。`imagePullPolicy: IfNotPresent` なので、更新するときは 2 つの Deployment のタグを両方変える |
-| エンドポイント | `http://plmux.svc.technotut.net` (Web GUI・API・WebSocket `/ws`・OBS 用 `/overlay`) |
-| データ | 曲の履歴と GUI の設定 (SQLite の `plmux.db`)。NFS 上の PVC `plmux-data` (1Gi) |
-| 式 | `expressions.clj` から ConfigMap `plmux-expressions` を作り、`/config` にマウントする |
+| manifest | kustomize の [`k8s/manifest/plmux/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/plmux)。Argo CD の Application `plmux` は [`k8s/manifest/apps/plmux.yaml`](https://github.com/TechnoTUT/Infra/blob/main/k8s/manifest/apps/plmux.yaml) |
+| イメージ | public の `ghcr.io/technotut/plmux:<バージョン>`。plmux のタグ `v*` で GitHub Actions がビルド。`imagePullPolicy: IfNotPresent` のため、更新時は2つの Deployment のタグを両方変更 |
+| エンドポイント | `http://plmux.svc.technotut.net`。Web GUI・API・WebSocket `/ws`・OBS 用 `/overlay` |
+| データ | 曲の履歴と GUI の設定を SQLite の `plmux.db` に保存。NFS 上の PVC `plmux-data`、1Gi |
+| 式 | `expressions.clj` から ConfigMap `plmux-expressions` を作成し、`/config` にマウント |
 
-Pod は 2 つに分けています。
+Pod は2つに分割しています。
 
 | Deployment | VXLAN | 役割 |
 |---|---|---|
-| `plmux` | `kube-public/vxlan` (VLAN 10、`dj`) | PRO DJ LINK を受ける。Web GUI。Carabiner には `plmux-carabiner` の Service (17000/tcp) でつなぎます |
-| `plmux-carabiner` | `kube-public/vxlan` (VLAN 20、`av`) | Ableton Link (Carabiner)。同じイメージを `carabiner` の引数で動かします |
+| `plmux` | `kube-public/vxlan` の VLAN 10、`dj` | PRO DJ LINK の受信と Web GUI。Carabiner には `plmux-carabiner` の Service、17000/tcp で接続 |
+| `plmux-carabiner` | `kube-public/vxlan` の VLAN 20、`av` | Carabiner による Ableton Link。同じイメージを `carabiner` の引数で実行 |
 
-- Ableton Link は Pod の全てのネットワークで広報されます。DJ ネットワーク (VLAN 10) には出さず、AV ネットワーク (VLAN 20) だけに出すため、Carabiner を VLAN 20 だけにつないだ Pod に分けています。Carabiner は 127.0.0.1 でしか待ち受けないので、plmux が中継します。
-- `plmux-carabiner` に届けば Link のテンポを変えられるので、NetworkPolicy で `plmux` の Pod からだけ受けます。テンポと拍を TCP で送るので、同じノードに置くようにしています (podAffinity)。
-- PRO DJ LINK の UDP (50000-50002) を使い、SQLite に書くので、どちらもレプリカは 1 つ (`Recreate`) です。hostNetwork は使わないので、どのノードでも動きます (VXLAN で VLAN につなぐので、ノードの設定は要りません)。
-- Link のテンポを流すのは 1 つだけにしてください。個人の PC の BLT などでも Link に追従させていると、テンポの元が 2 つになります。
-- 式から dmxctl などへ送る OSC は、ノードの IP (`dmz`) に SNAT されて FortiGate を通ります。FortiGate に `dmz` から送り先への UDP (dmxctl は 9000) を許可するポリシーが必要です。
-- クライアントからは、FortiGate が plmux の LB IP (アドレス `k8s-plmux`) への HTTP を許可している VLAN (DJ、AV) と管理用 VLAN から届きます。
+- Ableton Link は Pod の全てのネットワークで広報されます。VLAN 10 の DJ ネットワークには出さず、VLAN 20 の AV ネットワークのみに出すため、Carabiner を VLAN 20 のみに接続した Pod に分離しています。Carabiner は 127.0.0.1 でのみ待ち受けるため、plmux が中継します。
+- `plmux-carabiner` に到達できれば Link のテンポを変更できるため、NetworkPolicy で `plmux` の Pod からの通信のみを受け付けます。テンポと拍を TCP で送信するため、podAffinity で同じノードに配置しています。
+- PRO DJ LINK の UDP 50000〜50002 を使用し SQLite に書き込むため、どちらもレプリカは1つで `Recreate` です。hostNetwork は使用しないため、どのノードでも動作します。VXLAN で VLAN に接続するため、ノードの設定は不要です。
+- **Link のテンポの送出元は1つのみにします**。個人の PC の BLT なども Link に追従させると、テンポの送出元が2つになります。
+- 式から dmxctl などへ送信する OSC は、`dmz` にあるノードの IP に SNAT されて FortiGate を通過します。FortiGate に `dmz` から送信先への UDP を許可するポリシーが必要です。dmxctl は UDP 9000 です。
+- クライアントは、FortiGate が plmux の LB IP、アドレス `k8s-plmux` への HTTP を許可している DJ・AV の VLAN と管理用 VLAN から接続できます。
 
 ```bash
 kubectl -n plmux get pods -o wide
@@ -415,40 +415,40 @@ kubectl -n plmux logs deploy/plmux | grep -iE "VirtualCdj|Carabiner|expressions"
 ```
 
 ### moipctl
-複数の moip-toolkit ノード ([utone-linux](/service/utone-linux)) を 1 か所から見て操作するコントローラ [TechnoTUT/moipctl](https://github.com/TechnoTUT/moipctl) を、`main` のクラスタで動かす。使い方は [moipctl](/service/moipctl)。
+[utone-linux](/service/utone-linux) の複数の moip-toolkit ノードを1か所から監視・操作するコントローラ [TechnoTUT/moipctl](https://github.com/TechnoTUT/moipctl) を、`main` のクラスタで実行します。使い方は [moipctl](/service/moipctl) に記載します。
 
 | 項目 | 内容 |
 |---|---|
-| manifest | [`k8s/manifest/moipctl/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/moipctl) (kustomize)。Argo CD の Application `moipctl` は [`k8s/manifest/apps/moipctl.yaml`](https://github.com/TechnoTUT/Infra/blob/main/k8s/manifest/apps/moipctl.yaml) |
-| イメージ | `ghcr.io/technotut/moipctl:<バージョン>` (public。moipctl のタグ `v*` で GitHub Actions がビルドする)。コントローラも scout も同じイメージ。`imagePullPolicy: IfNotPresent` なので、更新するときは 3 つの Deployment のタグを全て変える |
-| エンドポイント | `http://moipctl.svc.technotut.net` (Web 画面と API。認証なし。画面は moipctl のバイナリに入っている) |
-| データ | ノードの表示名 (`/data/state.json`)。NFS 上の PVC `moipctl-data` (100Mi) |
+| manifest | kustomize の [`k8s/manifest/moipctl/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/moipctl)。Argo CD の Application `moipctl` は [`k8s/manifest/apps/moipctl.yaml`](https://github.com/TechnoTUT/Infra/blob/main/k8s/manifest/apps/moipctl.yaml) |
+| イメージ | public の `ghcr.io/technotut/moipctl:<バージョン>`。moipctl のタグ `v*` で GitHub Actions がビルド。コントローラと scout は同じイメージ。`imagePullPolicy: IfNotPresent` のため、更新時は3つの Deployment のタグを全て変更 |
+| エンドポイント | `http://moipctl.svc.technotut.net`。Web 画面と API。認証なし。画面は moipctl のバイナリに内蔵 |
+| データ | ノードの表示名を `/data/state.json` に保存。NFS 上の PVC `moipctl-data`、100Mi |
 
-Pod は 2 種類に分けています。
+Pod は2種類に分割しています。
 
 | Deployment | VXLAN | 役割 |
 |---|---|---|
-| `moipctl` | なし | API・状態の集約・ノードへの操作。scout の報告を `:8081` で受ける |
-| `moipctl-scout-av` | `kube-public/vxlan` (VLAN 20、`av`) | VLAN 20 のノードを mDNS で探して、`moipctl` に報告する |
-| `moipctl-scout-ent` | `kube-public/vxlan` (VLAN 42、`ent`) | VLAN 42 のノードを探して報告する |
+| `moipctl` | なし | API・状態の集約・ノードへの操作。scout の報告を `:8081` で受信 |
+| `moipctl-scout-av` | `kube-public/vxlan` の VLAN 20、`av` | VLAN 20 のノードを mDNS で探索し、`moipctl` に報告 |
+| `moipctl-scout-ent` | `kube-public/vxlan` の VLAN 42、`ent` | VLAN 42 のノードを探索して報告 |
 
-- ノードは mDNS (`_moip._tcp`) で自分を広報します。mDNS はルーターを越えないので、ノードのいる VLAN ごとに scout を 1 つ置き、**探すだけ**にしています。scout は見つけたアドレスを、ClusterIP の Service `moipctl-scout` (8081) へ報告します。
-- コントローラは VLAN に直接つながっていません。DJ・AV から届く認証のない API の Pod が VLAN の中に入ると、そこからの踏み台になるためです。
-- コントローラからノード (TCP 8000) への操作は、ノードの IP (`dmz`) に SNAT されて FortiGate を通ります。ノードのいる VLAN ごとに、FortiGate のポリシー (`al-moipctl-to-av`、`al-moipctl-to-ent`) が要ります。
-- 報告 (`:8081`) には認証がなく、コントローラは報告されたアドレスへ接続します。NetworkPolicy で、scout の Pod からだけ受けます。8081 は LB の Service には出していません。
-- ノードを置く VLAN が増えたときは、scout の Deployment (VLAN の `interface` と `vlan`、`--source`) と、FortiGate のポリシーを足します。
-- 画面と API には認証がありません。FortiGate のポリシー (`firewallpolicy.yaml`) で、DJ ネットワーク (VLAN 10) と AV ネットワーク (VLAN 20) からだけ入れるようにしています。
-- 表示名を書く state.json があるので、コントローラのレプリカは 1 つ (`Recreate`) です。
+- ノードは mDNS の `_moip._tcp` で自身を広報します。mDNS はルーターを越えないため、ノードのある VLAN ごとに scout を1つ配置し、scout は探索のみを担当します。scout は発見したアドレスを、ClusterIP の Service `moipctl-scout` の8081番へ報告します。
+- コントローラは VLAN に直接接続していません。DJ・AV から到達できる認証のない API の Pod が VLAN 内にあると、そこが踏み台になるためです。
+- コントローラからノードの TCP 8000 への操作は、`dmz` にあるノードの IP に SNAT されて FortiGate を通過します。ノードのある VLAN ごとに、FortiGate のポリシー `al-moipctl-to-av`・`al-moipctl-to-ent` が必要です。
+- `:8081` への報告には認証がなく、コントローラは報告されたアドレスへ接続します。NetworkPolicy で、scout の Pod からの通信のみを受け付けます。8081番は LB の Service で公開していません。
+- ノードを配置する VLAN が増えた場合は、scout の Deployment と FortiGate のポリシーを追加します。Deployment では VLAN の `interface` と `vlan`、`--source` を指定します。
+- 画面と API には認証がありません。FortiGate のポリシー `firewallpolicy.yaml` で、VLAN 10 の DJ ネットワークと VLAN 20 の AV ネットワークからのみ接続できるようにしています。
+- 表示名を書き込む state.json があるため、コントローラのレプリカは1つで `Recreate` です。
 
 ```bash
 kubectl -n moipctl get pods -o wide
 kubectl -n moipctl logs deploy/moipctl | grep scout        # scout が報告したノード
 kubectl -n moipctl logs deploy/moipctl-scout-av            # scout 側の失敗
-curl -s http://moipctl.svc.technotut.net/api/nodes | head  # source が、見つけた scout (av、ent)
+curl -s http://moipctl.svc.technotut.net/api/nodes | head  # source は発見した scout の av・ent
 ```
 
 ### クラスタ内のコンテナレジストリ
-自前でビルドしたイメージ (NDI Discovery Server など) は、クラスタ内のレジストリに置きます。Ansible が導入します (`registry_enabled: true`)。
+NDI Discovery Server など独自にビルドしたイメージは、クラスタ内のレジストリに配置します。`registry_enabled: true` で Ansible が導入します。
 
 | 項目 | 内容 |
 |---|---|
@@ -456,22 +456,23 @@ curl -s http://moipctl.svc.technotut.net/api/nodes | head  # source が、見つ
 | データ | becky の NFS の `/nfs/registry` |
 | イメージの参照 | `registry.svc.technotut.net/<名前>:<タグ>` |
 
-#### イメージの入れ直し
-`/nfs` のデータが消えたときなど、レジストリに必要なイメージがないときは、`site.yml` が GitHub Actions のワークフローを起動してビルドし直します。
-- 対象は `registry_images` に書きます (イメージ名、タグ、リポジトリ、ワークフロー、ブランチ)。
-- `site.yml` の最後に、レジストリに各イメージがあるかを調べ、ないものだけワークフローを起動します。ビルドは self-hosted runner で進み、`site.yml` は完了を待ちません。
-- ワークフローの起動には GitHub App (`technotut-k8s-runner`) を使います。App に Repository permissions の **Actions: Read and write** を付け、対象のリポジトリへのアクセスを許可しておきます。起動できなかったときは、`site.yml` は止まらずに警告を出します。
+#### イメージの再登録
+`/nfs` のデータが消失した場合など、レジストリに必要なイメージがない場合は、`site.yml` が GitHub Actions のワークフローを起動して再ビルドします。
+
+- 対象のイメージは `registry_images` に、イメージ名・タグ・リポジトリ・ワークフロー・ブランチを記述します。
+- `site.yml` の最後に、レジストリに各イメージがあるかを確認し、ないイメージのみワークフローを起動します。ビルドは self-hosted runner で実行し、`site.yml` は完了を待ちません。
+- ワークフローの起動には GitHub App `technotut-k8s-runner` を使用します。App に Repository permissions の Actions: Read and write を付与し、対象のリポジトリへのアクセスを許可します。起動できなかった場合、`site.yml` は停止せずに警告を出力します。
 - 対象のワークフローには `workflow_dispatch` のトリガーが必要です。
 
-
 ### GitHub Actions の self-hosted runner
-TechnoTUT の全リポジトリから使える self-hosted runner を、[Actions Runner Controller](https://github.com/actions/actions-runner-controller) (ARC) の runner scale set で動かします。Ansible が導入します (`arc_enabled: true`)。
-- runner は常駐しません。ジョブが来たときだけ runner の Pod を作り、CPU とメモリを確保します。ジョブが終わると Pod は消えます。
-- 常駐するのは、ジョブを待つ controller と listener の Pod だけです (合わせてメモリ 100MB 程度)。
-- runner は dind (Docker in Docker) で、`docker build` が使えます。クラスタ内のレジストリに push できます。
-- 同時に動く runner は 1 つです (`arc_max_runners`)。メモリが少ないためです。
+TechnoTUT の全リポジトリから使用できる self-hosted runner を、[Actions Runner Controller](https://github.com/actions/actions-runner-controller) (ARC) の runner scale set で実行します。`arc_enabled: true` で Ansible が導入します。
 
-ワークフローでは、`runs-on` に runner scale set の名前 (`k8s`) を書きます。
+- runner は常駐しません。ジョブの実行時のみ runner の Pod を作成し、CPU とメモリを確保します。ジョブが終了すると Pod は削除されます。
+- 常駐するのは、ジョブを待機する controller と listener の Pod のみです。メモリは合計100MB 程度です。
+- runner は Docker in Docker で動作し、`docker build` を使用できます。クラスタ内のレジストリに push できます。
+- メモリが少ないため、`arc_max_runners` で同時に実行する runner を1つに制限しています。
+
+ワークフローでは、`runs-on` に runner scale set の名前 `k8s` を記述します。
 ```yaml
 jobs:
   build:
@@ -486,12 +487,13 @@ jobs:
 
 #### GitHub App の準備
 ARC は GitHub App で GitHub に接続します。TechnoTUT の org owner が作成します。
+
 1. TechnoTUT の Settings → Developer settings → GitHub Apps → New GitHub App で作成します。
-   - Homepage URL: 任意 (例: リポジトリの URL)
-   - Webhook: Active のチェックを外します
-   - 権限: Organization permissions の **Self-hosted runners** を Read and write にします。イメージの入れ直しのため、Repository permissions の **Actions** も Read and write にします (Metadata は Read-only のまま)
-2. 作成後、App ID を控え、Private key を生成してダウンロードします。
-3. Install App から TechnoTUT にインストールします。リポジトリは All repositories か、`registry_images` のリポジトリを含めて選びます。インストール後の URL の末尾の数字が、インストール ID です。
+   - Homepage URL: 任意。リポジトリの URL など
+   - Webhook: Active のチェックを外す
+   - 権限: Organization permissions の Self-hosted runners を Read and write に設定。イメージの再登録のため、Repository permissions の Actions も Read and write に設定。Metadata は Read-only のまま
+2. 作成後、App ID を記録し、Private key を生成してダウンロードします。
+3. Install App から TechnoTUT にインストールします。リポジトリは All repositories を選択するか、`registry_images` のリポジトリを含めて選択します。インストール後の URL の末尾の数字がインストール ID です。
 4. Ansible Vault に保存します。
 ```bash
 ansible-vault edit inventory/group_vars/all/vault.yml
@@ -504,68 +506,70 @@ vault_arc_github_app_private_key: |
   ...
   -----END RSA PRIVATE KEY-----
 ```
-5. `site.yml` を流します。GitHub App の情報が Vault にないときは、controller だけを入れて runner は作りません (警告が出ます)。
+5. `site.yml` を実行します。GitHub App の情報が Vault にない場合は、controller のみをインストールし、runner は作成しません。この場合は警告を出力します。
 
-TechnoTUT の Settings → Actions → Runner groups で、`Default` グループを public リポジトリにも使わせる設定にしないでください。privileged な Pod でジョブが動くためです。
+**TechnoTUT の Settings → Actions → Runner groups で、`Default` グループを public リポジトリで使用可能にしません**。privileged な Pod でジョブが実行されるためです。
 
 ### NAS (ongeki) と Cluster Mesh
-ongeki は、ongeki だけで動く Kubernetes のクラスタ `nas` です。ホストで動いていた Samba を、このクラスタのコンテナに移しました。
+ongeki は、ongeki の1台で構成する Kubernetes のクラスタ `nas` です。ホストで動作していた Samba を、このクラスタのコンテナに移行しました。
 
-`main` と `nas` は Cilium Cluster Mesh でつなぎ、`nas` のアプリは `main` の Argo CD が配ります。
+`main` と `nas` は Cilium Cluster Mesh で接続し、`nas` のアプリは `main` の Argo CD が配信します。
 
 | 項目 | 内容 |
 |---|---|
 | Ansible | `ansible-playbook -i inventory/nas.yml playbooks/site.yml`。変数は `inventory/group_vars/all` を `inventory/group_vars/nas_cluster.yml` で上書きします |
-| OS | AlmaLinux 10 (SELinux は Enforcing のまま)。Ansible のロールは Debian と RHEL 系の両方に対応しています |
-| ネットワーク | FortiGate の `port9` (`192.168.98.0/30`)。`main` のノードと L2 が別なので、Pod 間の通信は FortiGate が BGP の経路で中継します |
-| 動かすもの | Cilium (BGP、LB IPAM、Cluster Mesh)、Samba、Multus と vxlan-cni (VLAN は VXLAN でつなぐ) です。NFS、Argo CD、ExternalDNS などは入れません |
-| データ | `/nas` (sda + sdb の md RAID0、ext4)。local PV でそのまま Samba にマウントします |
-| Samba | [`k8s/manifest/nas/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/nas)。イメージは [TechnoTUT/samba](https://github.com/TechnoTUT/samba) (`ghcr.io/technotut/samba`) |
-| アドレス | `drive.svc.technotut.net` → `10.14.0.128` (LoadBalancer。`main` の ExternalDNS が `dns_static_records` から FortiGate に載せます)。SMB (TCP 445) だけ |
-| アカウント | `vault.yml` の `vault_samba_smbpasswd` から Ansible が Secret `samba-accounts` を作ります |
+| OS | AlmaLinux 10。SELinux は Enforcing のまま。Ansible のロールは Debian と RHEL 系の両方に対応 |
+| ネットワーク | FortiGate の `port9`、`192.168.98.0/30`。`main` のノードと L2 が異なるため、Pod 間の通信は FortiGate が BGP の経路で中継 |
+| 実行するもの | BGP・LB IPAM・Cluster Mesh の Cilium、Samba、Multus と vxlan-cni。NFS・Argo CD・ExternalDNS などはインストールしない |
+| データ | sda と sdb の md RAID0、ext4 の `/nas`。local PV でそのまま Samba にマウント |
+| Samba | [`k8s/manifest/nas/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/nas)。イメージは [TechnoTUT/samba](https://github.com/TechnoTUT/samba) の `ghcr.io/technotut/samba` |
+| アドレス | `drive.svc.technotut.net` → LoadBalancer の `10.14.0.128`。`main` の ExternalDNS が `dns_static_records` から FortiGate に登録。SMB の TCP 445 のみ |
+| アカウント | `vault.yml` の `vault_samba_smbpasswd` から Ansible が Secret `samba-accounts` を作成 |
 
-Cluster Mesh の構成:
-- クラスタの名前と ID は `cilium_cluster_name` と `cilium_cluster_id` (`main` は 1、`nas` は 2) です。**変えたら、そのクラスタの全ての Pod を作り直してください** (セキュリティ ID に cluster ID が入るため)。
-- Pod CIDR は重ならないようにします (`main` は 10.15.0.0/16、`nas` は 10.13.0.0/16)。両方を含む `10.12.0.0/14` を `ipv4NativeRoutingCIDR` にし、Pod 間の通信を NAT しません。VLAN 10・20 (`10.10.0.0/16`) や外部拠点 (`10.8.0.0/16`) を含めると、その宛先への通信が NAT されずに戻りの経路が合わなくなるため、範囲に入れません。
-- clustermesh-apiserver は、各クラスタのノードの IP の 32379 番 (NodePort) で公開します。相手の指定は `cilium_clustermesh_clusters` です。
-- 両方のクラスタの証明書を同じ CA で作ります。CA は `vault.yml` の `vault_cilium_ca_crt` と `vault_cilium_ca_key` です。
-- 別のクラスタの Service を使うときは、両方のクラスタに同じ名前空間・名前の Service を置き、`service.cilium.io/global: "true"` の注釈を付けます ([Global Services](https://docs.cilium.io/en/stable/network/clustermesh/services/))。
+Cluster Mesh の構成は次のとおりです。
 
-状態の確認 (各クラスタの control plane で):
+- クラスタの名前と ID は `cilium_cluster_name` と `cilium_cluster_id` です。ID は `main` が1、`nas` が2です。**変更した場合は、そのクラスタの全ての Pod を再作成します**。セキュリティ ID に cluster ID が含まれるためです。
+- Pod CIDR は重複させません。`main` は 10.15.0.0/16、`nas` は 10.13.0.0/16 です。両方を含む `10.12.0.0/14` を `ipv4NativeRoutingCIDR` とし、Pod 間の通信を NAT しません。VLAN 10・20 の `10.10.0.0/16` や外部拠点の `10.8.0.0/16` を含めると、その宛先への通信が NAT されずに戻りの経路が一致しなくなるため、範囲に含めません。
+- clustermesh-apiserver は、各クラスタのノードの IP の NodePort 32379番で公開します。対向は `cilium_clustermesh_clusters` で指定します。
+- 両方のクラスタの証明書を同じ CA で作成します。CA は `vault.yml` の `vault_cilium_ca_crt` と `vault_cilium_ca_key` です。
+- 別のクラスタの Service を使用する場合は、両方のクラスタに同じ名前空間・名前の Service を配置し、`service.cilium.io/global: "true"` の注釈を付与します。詳細は [Global Services](https://docs.cilium.io/en/stable/network/clustermesh/services/) に記載されています。
+
+各クラスタの control plane で、次のコマンドで状態を確認します。
 ```bash
 kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg troubleshoot clustermesh
 kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status | grep ClusterMesh
 ```
 
-RHEL 系のノードで Ansible が Debian と違う設定をするところ:
-- パッケージは dnf で入れます。containerd.io と kubelet などは、リポジトリの `exclude` で通常の `dnf update` から外します (Debian の `apt-mark hold` に当たります)。
-- NetworkManager に `/etc/resolv.conf` を書き換えさせません (`dns=none`)。Cilium のインターフェースは NetworkManager の管理から外します。
-- firewalld は止めます (Cilium と競合するため)。`nic` 以外にデフォルト経路 (学内の無線 LAN など) があると、その先からも kubelet や NodePort に届くので、Ansible が警告を出します。不要な接続は止めてください。
-- `br_netfilter` のために `kernel-modules-extra` を入れます。
-- ホストの SELinux は Enforcing のままです。containerd の CRI では SELinux を使いません (`containerd_enable_selinux: false`)。使うと、kubeadm の static Pod (etcd、kube-apiserver) が `/var/lib/etcd` や `/etc/kubernetes/pki` を読めずに起動しません。`nas` ロールは `/nas` のラベルを `container_file_t` にします (CRI の SELinux を有効にしても Samba が読み書きできるようにするため)。
+RHEL 系のノードで、Ansible が Debian と異なる設定をする箇所は次のとおりです。
 
-Samba の設定は ConfigMap (`k8s/manifest/nas/configmap.yaml`) にあります。変えたら `nas` のクラスタで `kubectl -n nas rollout restart deployment/samba` を実行してください。
+- パッケージは dnf でインストールします。containerd.io と kubelet などは、リポジトリの `exclude` で通常の `dnf update` から除外します。Debian の `apt-mark hold` に相当します。
+- `dns=none` で、NetworkManager による `/etc/resolv.conf` の更新を無効化します。Cilium のインターフェースは NetworkManager の管理から除外します。
+- Cilium と競合するため、firewalld は停止します。`nic` 以外に学内の無線 LAN などのデフォルト経路があると、その先からも kubelet や NodePort に到達できるため、Ansible が警告を出力します。不要な接続は停止します。
+- `br_netfilter` のために `kernel-modules-extra` をインストールします。
+- ホストの SELinux は Enforcing のままです。containerd の CRI では `containerd_enable_selinux: false` で SELinux を使用しません。使用すると、etcd・kube-apiserver などの kubeadm の static Pod が `/var/lib/etcd` や `/etc/kubernetes/pki` を読み取れずに起動しません。`nas` ロールは `/nas` のラベルを `container_file_t` にします。CRI の SELinux を有効化しても Samba が読み書きできるようにするためです。
 
-パスワードを変えるときは、新しい行を作って `vault_samba_smbpasswd` を差し替え、`nas` の `site.yml` を流してから Pod を作り直します (行の作り方は [TechnoTUT/samba の README](https://github.com/TechnoTUT/samba))。
+Samba の設定は ConfigMap `k8s/manifest/nas/configmap.yaml` にあります。変更した場合は、`nas` のクラスタで `kubectl -n nas rollout restart deployment/samba` を実行します。
+
+パスワードを変更する場合は、新しい行を作成して `vault_samba_smbpasswd` を差し替え、`nas` の `site.yml` を実行してから Pod を再作成します。行の作成方法は [TechnoTUT/samba の README](https://github.com/TechnoTUT/samba) に記載されています。
 
 #### 構築と移行の手順
-`main` の Cilium の設定 (クラスタの名前と ID、`ipv4NativeRoutingCIDR`) が変わるので、`main` の全ての Pod を作り直します。また `nas` の `site.yml` を流すと、ongeki のホストの Samba が止まります。どちらもイベントのない時間に行ってください。
+`main` の Cilium のクラスタの名前と ID、`ipv4NativeRoutingCIDR` が変わるため、`main` の全ての Pod を再作成します。また、`nas` の `site.yml` を実行すると、ongeki のホストの Samba が停止します。**どちらもイベントのない時間に実施します**。
 
-1. **バックアップ**: `/nas` は RAID0 で冗長性がありません。できれば先に別のディスクに写してください。
-2. **Vault**: `ansible-vault edit inventory/group_vars/all/vault.yml` で次を入れます。
-   - `vault_samba_smbpasswd`: ongeki で `sudo pdbedit -L -w` を実行した出力。
-   - `vault_cilium_ca_crt`、`vault_cilium_ca_key`: Cluster Mesh の CA。`openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Cilium CA" -keyout ca.key -out ca.crt` で作ります。
-3. **FortiGate**: BGP の相手、`main` と `nas` の間の通信、Samba への SMB を許可します (設定例は下)。DNS の `drive` はまだ消しません。
-4. **`main` にマージ**: `k8s/manifest/nas/` を Argo CD が参照できるようにします。
-5. **`main` の Ansible**: `ansible-playbook playbooks/site.yml`。Cilium が新しい設定で再起動し、`svc.technotut.net` に `drive` が載ります。Argo CD の Application `nas` は、手順 4 のマージで `root` が作ります (`nas` のクラスタを登録するまではエラーになります)。
-6. **`main` の Pod を作り直す**: Cilium の再起動が終わってから、Deployment・DaemonSet・StatefulSet を順に再起動します。
+1. バックアップします。`/nas` は RAID0 で冗長性がないため、可能であれば先に別のディスクに複製します。
+2. `ansible-vault edit inventory/group_vars/all/vault.yml` で、Vault に次の値を設定します。
+   - `vault_samba_smbpasswd`: ongeki で `sudo pdbedit -L -w` を実行した出力
+   - `vault_cilium_ca_crt`・`vault_cilium_ca_key`: Cluster Mesh の CA。`openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=Cilium CA" -keyout ca.key -out ca.crt` で作成
+3. FortiGate で、BGP のピア、`main` と `nas` の間の通信、Samba への SMB を許可します。設定例は後述します。DNS の `drive` はまだ削除しません。
+4. `main` にマージし、`k8s/manifest/nas/` を Argo CD が参照できるようにします。
+5. `main` で `ansible-playbook playbooks/site.yml` を実行します。Cilium が新しい設定で再起動し、`svc.technotut.net` に `drive` が登録されます。Argo CD の Application `nas` は、手順4のマージで `root` が作成します。`nas` のクラスタを登録するまではエラーになります。
+6. Cilium の再起動の完了後、`main` の Deployment・DaemonSet・StatefulSet を順に再起動し、Pod を再作成します。
    ```bash
    for ns in $(kubectl get ns -o jsonpath='{.items[*].metadata.name}'); do
      kubectl -n "$ns" rollout restart deployment,daemonset,statefulset 2>/dev/null
    done
    ```
-7. **`nas` の Ansible**: `ansible-playbook -i inventory/nas.yml playbooks/site.yml`。ongeki で `kubeadm init` を行い、Cilium、Samba の Secret を入れ、`main` の Argo CD に `nas` のクラスタを登録します。Argo CD が Samba を配ります。
-8. **確認**:
+7. `ansible-playbook -i inventory/nas.yml playbooks/site.yml` で `nas` を構築します。ongeki で `kubeadm init` を実行し、Cilium と Samba の Secret を導入し、`main` の Argo CD に `nas` のクラスタを登録します。Argo CD が Samba を配信します。
+8. 次のコマンドで確認します。
    ```bash
    # ongeki で
    kubectl get node -o wide
@@ -573,14 +577,14 @@ Samba の設定は ConfigMap (`k8s/manifest/nas/configmap.yaml`) にあります
    kubectl -n nas logs deploy/samba      # entrypoint: account technotut (uid 1000)
    kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg troubleshoot clustermesh
    ```
-   FortiGate で `get router info bgp network 10.14.0.128/32` を実行し、次ホップが `192.168.98.2` になっていることを確認します。MGMT から `smbclient //10.14.0.128/nas -U technotut -m SMB3 -c ls` で中身が見えることを確認します。
-9. **DNS**: FortiGate の `drive` のレコードを消します。以後は `drive.svc.technotut.net` → `10.14.0.128` を返します (現在は ExternalDNS が `dns_static_records` から書きます)。`\\drive.svc.technotut.net\nas` で接続しているクライアントはそのまま使えます。`192.168.98.2` を直接指定しているクライアントは接続先を変えてください。
+   FortiGate で `get router info bgp network 10.14.0.128/32` を実行し、次ホップが `192.168.98.2` であることを確認します。MGMT から `smbclient //10.14.0.128/nas -U technotut -m SMB3 -c ls` を実行し、共有の内容を表示できることを確認します。
+9. FortiGate の DNS から `drive` のレコードを削除します。以後は `drive.svc.technotut.net` → `10.14.0.128` を返します。現在は ExternalDNS が `dns_static_records` から登録します。`\\drive.svc.technotut.net\nas` で接続しているクライアントはそのまま使用できます。`192.168.98.2` を直接指定しているクライアントは接続先を変更します。
 
-FortiGate の設定例 (実際の設定に合わせて調整してください):
+FortiGate の設定例を示します。実際の設定に合わせて調整します。
 ```
 config firewall address
     edit "k8s-cl"
-        unset associated-interface    # port9 側のポリシーでも使えるようにする
+        unset associated-interface    # port9 側のポリシーでも使用可能にする
     next
     edit "k8s-nas-pod"
         set subnet 10.13.0.0 255.255.0.0
@@ -629,7 +633,7 @@ config firewall policy
         append dstaddr "k8s-nas-svc"
     next
 end
-# 手順 9 で行う
+# 手順9で実施
 config system dns-database
     edit "svc.technotut.net"
         config dns-entry
@@ -638,35 +642,35 @@ config system dns-database
     next
 end
 ```
-FortiGate は、クラスタごとの Kubernetes SDN コネクタで Service の IP を動的アドレスにします (`main` は `kubernetes` → `k8s-svc`、`nas` は `kubernetes-nas` → `k8s-nas-svc`。設定は上の「FortiGate の Kubernetes SDN コネクタ」)。Pod CIDR は固定のアドレス (`k8s-cl`、`k8s-nas-pod`) にします。
+FortiGate は、クラスタごとの Kubernetes SDN コネクタで Service の IP を動的アドレスにします。`main` は `kubernetes` から `k8s-svc`、`nas` は `kubernetes-nas` から `k8s-nas-svc` を作成します。設定は前述の「FortiGate の Kubernetes SDN コネクタ」に記載します。Pod CIDR は固定のアドレス `k8s-cl`・`k8s-nas-pod` にします。
 
-Cluster Mesh では、Pod から相手のクラスタのノードへの通信も NAT されません (相手のノードも Cilium のノードの一覧に入るため)。そのため、ポリシーには両方のクラスタの Pod CIDR を入れます。
+Cluster Mesh では、対向のノードも Cilium のノードの一覧に含まれるため、Pod から対向のクラスタのノードへの通信も NAT されません。そのため、ポリシーには両方のクラスタの Pod CIDR を含めます。
 
-`main` と `nas` の間で使う主な通信は、Argo CD → ongeki の API (TCP 6443)、clustermesh-apiserver (TCP 32379、両方向)、Pod 間の通信 (任意のポート) です。
+`main` と `nas` の間の主な通信は、Argo CD から ongeki の API への TCP 6443、双方向の clustermesh-apiserver の TCP 32379、任意のポートでの Pod 間の通信です。
 
-ホストの Samba に戻すときは、Argo CD の `nas` を止めてから、ongeki で `sudo semanage fcontext -d '/nas(/.*)?' && sudo restorecon -R /nas` でラベルを戻し、`sudo systemctl enable --now smb` で起動します。`dns_static_records` の `drive` も `192.168.98.2` に戻してください。
+ホストの Samba に戻す場合は、Argo CD の `nas` を停止してから、ongeki で `sudo semanage fcontext -d '/nas(/.*)?' && sudo restorecon -R /nas` を実行してラベルを戻し、`sudo systemctl enable --now smb` で起動します。`dns_static_records` の `drive` も `192.168.98.2` に戻します。
 
 ## 構築済みのクラスタに設定変更を反映する
-`inventory/group_vars/all/main.yml` やロールを変えたときは、構築と同じコマンドで `site.yml` を流し直します。データは消えません。
+`inventory/group_vars/all/main.yml` やロールを変更した場合は、構築と同じコマンドで `site.yml` を再実行します。データは削除されません。
 ```bash
 ansible-playbook playbooks/site.yml
 ```
-`site.yml` は何度流しても同じ状態になるように作っています。すでに設定済みの部分は変更されず、差分だけが反映されます。`kubeadm init` と `kubeadm join` も、ノードがすでにクラスタに参加していれば実行されません。
+`site.yml` は何度実行しても同じ状態になるように設計しています。設定済みの部分は変更されず、差分のみが反映されます。`kubeadm init` と `kubeadm join` も、ノードがすでにクラスタに参加していれば実行されません。
 
-Ansible で反映するものと、Argo CD で反映するものがあります。
+変更の内容によって、Ansible で反映するものと Argo CD で反映するものがあります。
 
-| 変更するもの | 反映の方法 |
+| 変更の対象 | 反映の方法 |
 |---|---|
-| Cilium、LoadBalancer の IP プール、BGP、Multus、KubeVirt、Argo CD、ExternalDNS など (`k8s/ansible/`) | `site.yml` を流します |
-| Argo CD の Application の追加・削除 (`k8s/manifest/apps/`) | `main` にマージすると、Argo CD の `root` が登録します。`site.yml` は不要です |
-| 各アプリの manifest (`k8s/manifest/`) | `main` にマージすると、Argo CD が同期します。`site.yml` は不要です |
+| `k8s/ansible/` の Cilium・LoadBalancer の IP プール・BGP・Multus・KubeVirt・Argo CD・ExternalDNS など | `site.yml` を実行 |
+| `k8s/manifest/apps/` の Argo CD の Application の追加・削除 | `main` にマージすると Argo CD の `root` が登録。`site.yml` は不要 |
+| `k8s/manifest/` の各アプリの manifest | `main` にマージすると Argo CD が同期。`site.yml` は不要 |
 
-Argo CD は GitHub の `main` を参照します。manifest の変更と Ansible の変更が関係するときは、manifest を先に `main` に入れ、Argo CD の同期を確認してから `site.yml` を流してください。
+Argo CD は GitHub の `main` を参照します。manifest の変更と Ansible の変更が関連する場合は、manifest を先に `main` にマージし、Argo CD の同期を確認してから `site.yml` を実行します。
 
-例: IP を固定する Service を足すときは、`lbipam.technotut.net/static` ラベルを付けた manifest が同期された後でないと、`static` プールから IP が割り当てられません。
+例えば IP を固定する Service を追加する場合、`lbipam.technotut.net/static` ラベルを付与した manifest が同期されるまで、`static` プールから IP は割り当てられません。
 
-## クラスタを作り直す
-全ノードのクラスタを破棄するため、データも消えます。実行前に確認のプロンプトが出ます。
+## クラスタの再作成
+**全ノードのクラスタを破棄するため、データも削除されます**。実行前に確認のプロンプトが表示されます。
 ```bash
 ansible-playbook playbooks/reset.yml
 ansible-playbook playbooks/site.yml

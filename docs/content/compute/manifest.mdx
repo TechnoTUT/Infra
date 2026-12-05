@@ -4,29 +4,29 @@ sidebar_label: manifest
 sidebar_position: 8
 ---
 
-このクラスタ (`main` と `nas`) に新しいアプリケーションを載せるときの、manifest の書き方をまとめます。Kubernetes 一般の注意点と、このクラスタ固有の決まりごとの 2 つに分けています。\
-人が読むほか、[MCP](/service/mcp) 経由で AI アプリが参照することも想定しています。実例は、リポジトリの [k8s/manifest/](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest) にあります。迷ったら、近い構成のアプリ (下の表) の manifest を真似してください。
+`main` と `nas` のクラスタに新しいアプリケーションをデプロイする際の、manifest の書き方を説明します。Kubernetes 一般の注意点と、このクラスタ固有の規約の2つに分けて記載します。\
+人が読むほか、[MCP](/service/mcp) 経由で AI アプリが参照することも想定しています。実例はリポジトリの [k8s/manifest/](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest) にあります。判断に迷う場合は、次の表から構成の近いアプリを選び、その manifest に合わせます。
 
 | 知りたいこと | 参考にするアプリ |
 |---|---|
-| 基本形 (Deployment、Service、PVC、probe、kustomize) | `plmux` |
+| 基本形。Deployment・Service・PVC・probe・kustomize | `plmux` |
 | Ingress、固定の LB IP、デバイスを持つノードへの固定 | `dmxctl` |
-| VLAN への接続 (Multus) | `plmux`、`dmxctl` |
+| Multus による VLAN への接続 | `plmux`、`dmxctl` |
 | FortiGate のポリシー | `plmux`、`cam1` |
-| NetworkPolicy | `plmux` (carabiner)、`netprobe` |
-| nas のクラスタ (local PV) | `nas` |
+| NetworkPolicy | `plmux` の carabiner、`netprobe` |
+| nas のクラスタと local PV | `nas` |
 
 ## 配信の仕組み
-manifest は `kubectl apply` で直接入れず、Git に置いて Argo CD に配信させます。
+manifest は `kubectl apply` で直接適用せず、Git に配置して Argo CD で配信します。
 
 ```
 k8s/manifest/
-  apps/<名前>.yaml     # Argo CD の Application (どこから、どのクラスタへ配るか)
-  <名前>/              # アプリ本体の manifest (kustomization.yaml を置く)
+  apps/<名前>.yaml     # Argo CD の Application。配信元と配信先のクラスタを指定
+  <名前>/              # アプリ本体の manifest。kustomization.yaml を配置
 ```
 
-`apps/` に置いた Application は、main にマージすると Argo CD が自動で登録します (親の Application `root` が `k8s/manifest/apps` を見ています)。\
-Application の基本形は次のとおりです (`apps/plmux.yaml`)。
+`apps/` に配置した Application は、main にマージすると Argo CD が自動で登録します。親の Application `root` が `k8s/manifest/apps` を監視しているためです。\
+Application の基本形として `apps/plmux.yaml` を示します。
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -51,75 +51,84 @@ spec:
       - CreateNamespace=true
 ```
 
-- **`prune: false`**: Git からファイルを消しても、クラスタの資源は消えません。`kubectl delete` で手動で消してください。Service を消したときは、対応する `FirewallAddress` も消します ([fortigate-operator](/compute/fortigate-operator) を参照)。
-- **`selfHeal: true`**: `kubectl edit` などで手動で変えても、Git の内容に戻されます。変更は必ず Git で行います。
-- **`CreateNamespace=true`**: namespace は Application が作ります。namespace の manifest は書きません。
-- **nas のクラスタに配るとき**は `destination` を `name: nas` にします (`server` は使いません。`apps/nas.yaml`)。
-- **CRD を含むとき**は `ServerSideApply=true` を足します (`apps/fortigate-operator.yaml`)。
-- `apps/<名前>.yaml` を消すと、Argo CD への登録が外れますが、アプリの資源は消えません。
-- 反映は、main へのマージ後に数分かかります。
+- `prune: false`\
+  Git からファイルを削除しても、クラスタの資源は削除されません。`kubectl delete` で手動で削除します。Service を削除した場合は、対応する `FirewallAddress` も削除します。詳細は [fortigate-operator](/compute/fortigate-operator) に記載します。
+- `selfHeal: true`\
+  `kubectl edit` などで手動で変更しても、Git の内容に戻ります。変更は必ず Git で実施します。
+- `CreateNamespace=true`\
+  namespace は Application が作成します。namespace の manifest は記述しません。
+- nas のクラスタへの配信\
+  `destination` を `name: nas` にします。`server` は使用しません。例は `apps/nas.yaml` です。
+- CRD を含む場合\
+  `ServerSideApply=true` を追加します。例は `apps/fortigate-operator.yaml` です。
+- Application の削除\
+  `apps/<名前>.yaml` を削除すると Argo CD への登録は解除されますが、アプリの資源は削除されません。
+- 反映までの時間\
+  main へのマージ後、反映まで数分かかります。
 
 ## namespace
-アプリごとに namespace を 1 つ作り、名前はアプリと同じにします。namespace の指定方法は 2 通りあります。
+アプリごとに namespace を1つ作成し、名前はアプリと同じにします。namespace の指定方法は2通りあります。
 
-- **kustomize で付ける (推奨)**: `kustomization.yaml` に `namespace: <名前>` を書きます。各 manifest には書かなくてよくなります (`plmux`、`dmxctl`)。
-- **各 manifest に書く**: kustomize を使わないときは、全ての manifest の `metadata.namespace` に書きます (`time`、`cam1`)。書き忘れた資源は `default` に入ります。
+- kustomize で指定する方法。推奨\
+  `kustomization.yaml` に `namespace: <名前>` を記述します。各 manifest への記述は不要です。例は `plmux`・`dmxctl` です。
+- 各 manifest に記述する方法\
+  kustomize を使用しない場合は、全ての manifest の `metadata.namespace` に記述します。例は `time`・`cam1` です。記述を忘れた資源は `default` に作成されます。
 
 ## manifest 一般の注意点
 ### ラベルとセレクタ
-- `Deployment` の `spec.selector.matchLabels` と、Pod テンプレートの `labels` は一致させます。`app: <名前>` を使うのが慣例です。
-- `Service` の `selector` は、Pod のラベルと一致させます。一致しないと、エンドポイントが空のまま通信できません。
-- `selector` は作成後に変更できません。変えるときは Deployment を作り直します。
+- `Deployment` の `spec.selector.matchLabels` と、Pod テンプレートの `labels` は一致させます。`app: <名前>` を使用する慣例です。
+- `Service` の `selector` は、Pod のラベルと一致させます。一致しない場合、エンドポイントが空のままとなり通信できません。
+- `selector` は作成後に変更できません。変更する場合は Deployment を再作成します。
 
 ### probe
-- `readinessProbe` を必ず付けます。付けないと、起動前の Pod にも通信が届きます。
-- `livenessProbe` は、起動が遅いアプリでは `initialDelaySeconds` を長めにします。短いと、起動中に再起動を繰り返します。
-- HTTP の `/healthz` があるアプリは `httpGet`、なければ `tcpSocket` にします。
+- `readinessProbe` を必ず設定します。設定しない場合、起動前の Pod にも通信が届きます。
+- 起動の遅いアプリでは、`livenessProbe` の `initialDelaySeconds` を長めに設定します。短い場合、起動中に再起動を繰り返します。
+- HTTP の `/healthz` があるアプリは `httpGet`、ないアプリは `tcpSocket` を使用します。
 
 ### リソース
-- `requests` (CPU とメモリ) と、メモリの `limits` を書きます。CPU の `limits` は必須ではありません。`plmux`、`dmxctl`、`samba` は付けておらず、`cam1`、`cam2`、`live` は付けています。付けると、上限を超えた分だけ処理が遅くなります。
-- メモリの `limits` を超えると、Pod は OOMKilled で再起動します。JVM のアプリなどは、ヒープ以外の分も見込んで余裕を持たせます。
-- ワーカーのメモリは `packard` と `marie` が 12 GB です。1 つのアプリに大きく要求しないでください。
+- CPU とメモリの `requests` と、メモリの `limits` を記述します。CPU の `limits` は必須ではありません。`plmux`・`dmxctl`・`samba` は設定せず、`cam1`・`cam2`・`live` は設定しています。設定すると、上限を超えた分だけ処理が遅くなります。
+- メモリの `limits` を超えると、Pod は OOMKilled で再起動します。JVM のアプリなどは、ヒープ以外の使用量も見込んで余裕を持たせます。
+- ワーカーのメモリは `packard` と `marie` が12GB です。一つのアプリで大きな量を要求しません。
 
 ### セキュリティ
-- 可能な限り非 root で動かします (`runAsUser`、`runAsNonRoot: true`)。書き込むボリュームがあるときは、`fsGroup` も同じ ID にします。
-- `allowPrivilegeEscalation: false` と `capabilities.drop: ["ALL"]` を付けます。`readOnlyRootFilesystem: true` にできるときは、書き込む場所を `emptyDir` で足します (`/tmp` など)。
-- `privileged: true` は、デバイスを使うときなどに限ります (`dmxctl` の USB-DMX)。使うときは、理由を manifest にコメントで書きます。
-- **Secret の値を Git に置かないでください**。Secret は Ansible (Ansible Vault) が作ります。manifest からは名前で参照します (`samba-accounts`)。
+- `runAsUser`・`runAsNonRoot: true` で、可能な限り非 root で実行します。書き込むボリュームがある場合は、`fsGroup` も同じ ID にします。
+- `allowPrivilegeEscalation: false` と `capabilities.drop: ["ALL"]` を設定します。`readOnlyRootFilesystem: true` にできる場合は、`/tmp` などの書き込み先を `emptyDir` で追加します。
+- `privileged: true` は、`dmxctl` の USB-DMX のようにデバイスを使用する場合などに限定します。使用する場合は、理由を manifest にコメントで記述します。
+- **Secret の値は Git に配置しません**。Secret は Ansible が Ansible Vault から作成します。manifest からは `samba-accounts` のように名前で参照します。
 
 ### 更新と起動
-- ボリュームを書き込む Pod が 1 つだけのときは、`replicas: 1` と `strategy.type: Recreate` にします。既定の `RollingUpdate` は、新しい Pod が起動する間、古い Pod も動くため、同じボリュームに 2 つの Pod が書き込みます。
-- `ConfigMap` を `subPath` でマウントすると、ConfigMap を更新しても Pod に反映されません。ディレクトリごとマウントします (`plmux` の `/config`)。ディレクトリ全体を置き換えられないファイル (`nas` の `/etc/samba/smb.conf`) だけ `subPath` を使い、反映には Pod の再起動が必要です。
-- ConfigMap の更新で Pod を再起動したくないとき、`configMapGenerator` の `disableNameSuffixHash: true` を使います。再起動したいときは、既定の名前のハッシュを使います。
+- ボリュームに書き込む Pod が1つのみの場合は、`replicas: 1` と `strategy.type: Recreate` にします。既定の `RollingUpdate` では新しい Pod の起動中に古い Pod も動作するため、同じボリュームに2つの Pod が書き込みます。
+- `ConfigMap` を `subPath` でマウントすると、ConfigMap を更新しても Pod に反映されません。`plmux` の `/config` のように、ディレクトリ単位でマウントします。`nas` の `/etc/samba/smb.conf` のようにディレクトリ全体を置き換えられないファイルのみ `subPath` を使用し、反映には Pod の再起動が必要です。
+- ConfigMap の更新時に Pod を再起動しない場合は、`configMapGenerator` の `disableNameSuffixHash: true` を使用します。再起動する場合は、既定の名前のハッシュを使用します。
 
 ### 書き方
-- **理由が自明でない設定には、コメントを書きます**。ノードを固定した理由、`Recreate` にした理由、イメージのタグを固定した理由などです。既存の manifest もそうしています。
-- 複数の資源は `---` で区切って 1 ファイルにまとめても、資源ごとにファイルを分けても構いません。`kustomization.yaml` の `resources` に全てを列挙します (書き忘れると配信されません)。
+- 理由が自明でない設定には、コメントを記述します。ノードを固定した理由、`Recreate` にした理由、イメージのタグを固定した理由などです。既存の manifest も同様に記述しています。
+- 複数の資源は `---` で区切って1ファイルにまとめても、資源ごとにファイルを分けても構いません。`kustomization.yaml` の `resources` に全てを列挙します。列挙を忘れた資源は配信されません。
 
 ## このクラスタ向けの注意点
 ### イメージ
-- 自作のイメージは `ghcr.io/technotut/<名前>` に置きます (public)。クラスタ内のレジストリ `registry.svc.technotut.net` を使うものもあります (`ndi`)。
-- **WAN が不安定**なため、イメージの取得に失敗することがあります。リリース用のイメージは、タグを固定して (`0.2.0`、`sha-<コミット>`)、`imagePullPolicy: IfNotPresent` にします。ノードにあるイメージを使うので、取得に失敗しません。更新するときは、タグを変えます。
-- `:main` や `:latest` を使うときは `imagePullPolicy: Always` にします。ただし、起動のたびに取得するため、WAN が不安定なときは起動に失敗します。開発中のアプリ (`dmxctl`) だけにしてください。
+- 自作のイメージは public の `ghcr.io/technotut/<名前>` に配置します。`ndi` のように、クラスタ内のレジストリ `registry.svc.technotut.net` を使用するものもあります。
+- WAN が不安定なため、イメージの取得に失敗する場合があります。リリース用のイメージは `0.2.0`・`sha-<コミット>` のようにタグを固定し、`imagePullPolicy: IfNotPresent` にします。ノード上のイメージを使用するため、取得に失敗しません。更新する場合はタグを変更します。
+- `:main` や `:latest` を使用する場合は `imagePullPolicy: Always` にします。ただし起動のたびに取得するため、WAN が不安定なときは起動に失敗します。`dmxctl` のような開発中のアプリのみに使用します。
 - `:latest` で `IfNotPresent` にすると、更新が反映されません。
 
 ### ノードの選び方
-- `main` の Control-Plane (`becky`) には、既定の `NoSchedule` の taint があります。Pod は `packard` と `marie` で動きます。`nas` のクラスタは、1 台 (`ongeki`) で taint がなく、Pod も動かします。
-- USB デバイスなど、特定のノードの資源が必要なときは `nodeName` (`dmxctl` は `packard`) か `nodeSelector` (`kubernetes.io/hostname`) で固定します。固定した理由はコメントに書きます。
-- 同じノードに寄せたいときは `podAffinity` を使います (`plmux-carabiner`。`preferred` なので、寄せられないときも起動します)。
+- `main` の Control-Plane の `becky` には、既定の `NoSchedule` の taint があります。Pod は `packard` と `marie` で動作します。`nas` のクラスタは `ongeki` の1台構成で taint がなく、Pod も動作させます。
+- USB デバイスなど特定のノードの資源が必要な場合は、`nodeName` か `kubernetes.io/hostname` の `nodeSelector` で固定します。例えば `dmxctl` は `packard` に固定しています。固定した理由はコメントに記述します。
+- 同じノードに配置する場合は `podAffinity` を使用します。`plmux-carabiner` は `preferred` のため、同じノードに配置できない場合も起動します。
 
 ### Service と IP アドレス
-クラスタの外 (VLAN の端末) に出すときは、`type: LoadBalancer` にします。IP は Cilium が割り当て、FortiGate へ BGP で広報されます。
+VLAN の端末などクラスタの外に公開する場合は、`type: LoadBalancer` にします。IP は Cilium が割り当て、FortiGate へ BGP で広報されます。
 
 | 種類 | 範囲 | 指定方法 |
 |---|---|---|
-| 自動 | `10.12.0.1` から `10.12.63.255` | `loadBalancerIP` を書かない |
-| 固定 | `10.12.64.0` から `10.12.255.254` | `loadBalancerIP` を書き、**ラベル `lbipam.technotut.net/static: "true"` を付ける** (`dmxctl-remote`) |
+| 自動 | `10.12.0.1`〜`10.12.63.255` | `loadBalancerIP` を記述しない |
+| 固定 | `10.12.64.0`〜`10.12.255.254` | `loadBalancerIP` を記述し、ラベル `lbipam.technotut.net/static: "true"` を付与。例は `dmxctl-remote` |
 
-- 固定の IP は、ラベルを付けた Service だけが使えます。ラベルがないと、IP が割り当てられません。
-- 固定の IP を別の Service へ移すときは、先に古い Service を消してから適用します。
-- クラスタ内だけで使う Service は、`type` を書かず (ClusterIP)、外に出しません (`dmxctl` の `Service`)。
-- **UDP と TCP を同じ LB IP に載せる**ことができます (`dmxctl-remote`)。
+- 固定の IP は、ラベルを付与した Service のみが使用できます。**ラベルがない場合、IP は割り当てられません**。
+- 固定の IP を別の Service へ移す場合は、先に古い Service を削除してから適用します。
+- `dmxctl` の `Service` のようにクラスタ内のみで使用する Service は、`type` を記述せずに ClusterIP とし、外部に公開しません。
+- `dmxctl-remote` のように、UDP と TCP を同じ LB IP で公開できます。
 
 ### DNS (ExternalDNS)
 Service に annotation を付けると、`<名前>.svc.technotut.net` が FortiGate の DNS に登録されます。
@@ -130,10 +139,10 @@ metadata:
     external-dns.alpha.kubernetes.io/hostname: plmux.svc.technotut.net
 ```
 
-Ingress は `host` に `svc.technotut.net` 配下の名前を書くだけで登録されます。詳しくは [ExternalDNS](/compute/externaldns) を参照してください。
+Ingress は `host` に `svc.technotut.net` 配下の名前を記述するのみで登録されます。詳細は [ExternalDNS](/compute/externaldns) に記載します。
 
 ### Ingress
-HTTP のアプリは、Cilium Ingress (共有の LB) で受けられます。`ingressClassName: cilium` にします。
+HTTP のアプリは、共有の LB である Cilium Ingress で公開できます。`ingressClassName: cilium` を指定します。
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -156,14 +165,14 @@ spec:
 ```
 
 - バックエンドの Service は、ClusterIP で構いません。
-- Envoy のルートは 15 秒で切れます。15 秒より長い処理は、ジョブを作ってポーリングする作りにします (`aichat`)。
+- Envoy のルートは15秒で切断されます。15秒より長い処理は、`aichat` のようにジョブを作成してポーリングする設計にします。
 - FortiGate のポリシーの宛先は、共有 LB のアドレス `k8s-ingress` です。
 
 ### ストレージ
 | StorageClass | クラスタ | 内容 |
 |---|---|---|
-| `nfs-client` | main | `becky` の `/nfs` に動的に作る。`ReadWriteOnce` で使う |
-| `nas-local` | nas | `ongeki` の `/nas` を、静的な PV で割り当てる (`Retain`) |
+| `nfs-client` | main | `becky` の `/nfs` に動的に作成。`ReadWriteOnce` で使用 |
+| `nas-local` | nas | `ongeki` の `/nas` を静的な PV で割り当て。`Retain` |
 
 ```yaml
 apiVersion: v1
@@ -178,12 +187,12 @@ spec:
       storage: 1Gi
 ```
 
-- NFS は `becky` の 1 台に依存します。`becky` が止まると、NFS の PVC を使う Pod も動かなくなります。
-- `nas-local` の PV は `nodeAffinity` で `ongeki` に決まります。既存のデータを使うので、動的には作りません (`nas/storage.yaml`)。
-- SQLite などのファイルに書き込む Pod は、1 つだけにします (`plmux`)。
+- NFS は `becky` の1台に依存します。**`becky` が停止すると、NFS の PVC を使用する Pod も停止します**。
+- `nas-local` の PV は `nodeAffinity` で `ongeki` に固定されます。既存のデータを使用するため、動的には作成しません。定義は `nas/storage.yaml` です。
+- `plmux` のように SQLite などのファイルに書き込む Pod は、1つのみにします。
 
 ### VLAN への接続 (Multus)
-Pod を VLAN (10、20、30、40、42〜45) に L2 で直接つなぐときは、annotation で NAD `kube-public/vxlan` を指定します。仕組みは [VXLAN の実装](/compute/vxlan) を参照してください。
+Pod を VLAN 10・20・30・40・42〜45 に L2 で直接接続する場合は、annotation で NAD `kube-public/vxlan` を指定します。仕組みは [VXLAN の実装](/compute/vxlan) に記載します。
 
 ```yaml
 metadata:
@@ -192,47 +201,47 @@ metadata:
       [{ "name": "vxlan", "namespace": "kube-public", "interface": "dj", "cni-args": { "vlan": 10 } }]
 ```
 
-- Pod には、Cilium の `eth0` に加えて、`net1` (`interface` を書くとその名前) が付きます。IP は、その VLAN の DHCP から取得します。
-- 既定の経路は `eth0` のままです。VLAN の側の通信は、その VLAN のサブネット宛てだけが `net1` を通ります。
-- `vlan` に指定できるのは、10、20、30、40、42、43、44、45 だけです。それ以外は Pod の作成が失敗します。
-- 1 つの Pod に VLAN を複数つなぐときは、JSON の配列に要素を足します。
-- アプリが「DJ 機器と同じサブネットのインターフェース」を自動で選ぶ場合 (beat-link) などは、`interface` で分かりやすい名前を付けます。
-- NetworkPolicy は、`net1` の側の通信には効きません。
+- Pod には、Cilium の `eth0` に加えて `net1` が付与されます。`interface` を指定するとその名前になります。IP はその VLAN の DHCP から取得します。
+- 既定の経路は `eth0` のままです。その VLAN のサブネット宛ての通信のみが `net1` を通ります。
+- `vlan` に指定できるのは 10・20・30・40・42・43・44・45 のみです。それ以外の値では Pod の作成に失敗します。
+- 一つの Pod に複数の VLAN を接続する場合は、JSON の配列に要素を追加します。
+- beat-link のように、アプリが「DJ 機器と同じサブネットのインターフェース」を自動で選択する場合は、`interface` で分かりやすい名前を付けます。
+- NetworkPolicy は `net1` の通信には適用されません。
 
 ### FortiGate のポリシー
-VLAN の端末からアプリへの通信や、Pod から VLAN への通信は、FortiGate のポリシーで許可しないと通りません。ポリシーは、アプリの manifest と同じディレクトリに `firewallpolicy.yaml` として置き、`kustomization.yaml` の `resources` に足します。反映は [fortigate-operator](/compute/fortigate-operator) が行います。
+VLAN の端末からアプリへの通信と、Pod から VLAN への通信は、FortiGate のポリシーで許可する必要があります。ポリシーはアプリの manifest と同じディレクトリに `firewallpolicy.yaml` として配置し、`kustomization.yaml` の `resources` に追加します。反映は [fortigate-operator](/compute/fortigate-operator) が実行します。
 
 書き方の要点は次のとおりです。
 
-- 宛先が LB の Service のときは、`FirewallAddress` の `serviceRef` でその Service の LB IP を指定し、ポリシーの `dstaddr` にそのアドレスを使います。`k8s-svc` (全 Service) は、他のアプリにも開いてしまうので使いません。
-- Ingress の共有 LB で受けるものは、`k8s-ingress` を宛先にします。
-- VXLAN で接続した VLAN は、software switch (`sw10`、`sw20`、`sw44` など) をインターフェースに、`VLAN10 subnet` のようなアドレスで指定します。`VLAN44` などの VLAN インターフェースと `VLAN44 address` は使えません。
-- LB を受けるインターフェースは `dmz` です (`dstintf: [dmz]`)。
-- Pod から外への通信は、ノードの IP (`dmz`) に SNAT されて FortiGate を通ります。送信元は `srcintf: [dmz]`、`srcaddr: [dmz]` にします。
-- 名前は `al-<アプリ>-<内容>` にします。アドレスは `k8s-<アプリ>` です。`FirewallService` の名前は、FortiGate 全体で一意にします。
-- Service を消すときは、対応する `FirewallAddress` も消します。残ると、その IP が他の Service に割り当てられたときに、開放されたままになります。
+- 宛先が LB の Service の場合は、`FirewallAddress` の `serviceRef` でその Service の LB IP を指定し、ポリシーの `dstaddr` にそのアドレスを使用します。全 Service を含む `k8s-svc` は、他のアプリにも開放されるため使用しません。
+- Ingress の共有 LB で受ける通信は、`k8s-ingress` を宛先にします。
+- VXLAN で接続した VLAN は、`sw10`・`sw20`・`sw44` などの software switch をインターフェースとし、`VLAN10 subnet` のようなアドレスで指定します。`VLAN44` などの VLAN インターフェースと `VLAN44 address` は使用できません。
+- LB を受けるインターフェースは `dmz` です。`dstintf: [dmz]` と指定します。
+- Pod から外部への通信は、`dmz` にあるノードの IP に SNAT されて FortiGate を通過します。送信元は `srcintf: [dmz]`・`srcaddr: [dmz]` にします。
+- ポリシーの名前は `al-<アプリ>-<内容>`、アドレスは `k8s-<アプリ>` とします。`FirewallService` の名前は FortiGate 全体で一意にします。
+- Service を削除する場合は、対応する `FirewallAddress` も削除します。残っていると、その IP が他の Service に割り当てられたときに開放されたままになります。
 
-ポリシーがない通信は、FortiGate の暗黙の拒否で止まります。通信が通らないときは、`kubectl get fortigate -A` で状態 (`Ready`) を確認します。
+ポリシーのない通信は、FortiGate の暗黙の拒否で遮断されます。通信できない場合は、`kubectl get fortigate -A` で `Ready` の状態を確認します。
 
 ### NetworkPolicy
-Cilium が NetworkPolicy を実装しています。許可する送信元を絞るときに使います (`plmux-carabiner`、`netprobe`)。
+Cilium が NetworkPolicy を実装しています。`plmux-carabiner`・`netprobe` のように、許可する送信元を限定する場合に使用します。
 
-- `policyTypes: [Ingress]` だけを書くと、入る通信だけが制限されます。出る通信は制限されません。
-- 別の namespace からの通信は、`namespaceSelector` で `kubernetes.io/metadata.name` を指定します。`podSelector` を併記すると、その namespace の中のその Pod だけになります。
-- Multus の `net1` の通信には効きません。
+- `policyTypes: [Ingress]` のみを記述すると、受信の通信のみを制限します。送信の通信は制限しません。
+- 別の namespace からの通信は、`namespaceSelector` で `kubernetes.io/metadata.name` を指定します。`podSelector` を併記すると、その namespace 内の該当 Pod のみに限定されます。
+- Multus の `net1` の通信には適用されません。
 
 ### nas のクラスタ
 - `destination` を `name: nas` にします。
-- FortiGate のポリシーは、`fortigate-operator` が main にしかないため、nas のクラスタには置けません (`fortigate_operator_enabled: false`)。
-- nas のクラスタの Service の IP は、FortiGate の `k8s-nas-svc` に入ります。
+- `fortigate-operator` は main のみで動作するため、nas のクラスタには FortiGate のポリシーを配置できません。nas は `fortigate_operator_enabled: false` です。
+- nas のクラスタの Service の IP は、FortiGate の `k8s-nas-svc` に含まれます。
 
 ## 新しいアプリを追加する手順
-1. `k8s/manifest/<名前>/` に、Deployment、Service、必要なら PVC、ConfigMap を書きます。
-2. 外に出すときは、Service を `LoadBalancer` にして、DNS の annotation を付けます (HTTP は Ingress でも構いません)。
-3. 通信が必要なら、`firewallpolicy.yaml` を書きます。
-4. `kustomization.yaml` に、`namespace` と全ての `resources` を書きます。
-5. `k8s/manifest/apps/<名前>.yaml` に、Application を書きます。
-6. PR を作って、main にマージします。Argo CD が数分で反映します。
+1. `k8s/manifest/<名前>/` に Deployment・Service を記述します。必要に応じて PVC・ConfigMap も記述します。
+2. 外部に公開する場合は、Service を `LoadBalancer` にして DNS の annotation を付与します。HTTP の場合は Ingress でも構いません。
+3. 通信の許可が必要な場合は、`firewallpolicy.yaml` を記述します。
+4. `kustomization.yaml` に `namespace` と全ての `resources` を記述します。
+5. `k8s/manifest/apps/<名前>.yaml` に Application を記述します。
+6. PR を作成し、main にマージします。Argo CD が数分で反映します。
 7. 状態を確認します。
 
 ```bash
@@ -241,10 +250,10 @@ kubectl -n <名前> get svc
 kubectl get fortigate -A
 ```
 
-Argo CD の画面 (`cd.svc.technotut.net`) でも、同期の状態が見られます。
+Argo CD の画面 `cd.svc.technotut.net` でも同期の状態を確認できます。
 
 ### 最小の雛形
-`kustomization.yaml`:
+`kustomization.yaml` の例です。
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -255,7 +264,7 @@ resources:
   - service.yaml
 ```
 
-`deployment.yaml`:
+`deployment.yaml` の例です。
 
 ```yaml
 apiVersion: apps/v1
@@ -309,7 +318,7 @@ spec:
       restartPolicy: Always
 ```
 
-`service.yaml`:
+`service.yaml` の例です。
 
 ```yaml
 apiVersion: v1
@@ -331,17 +340,17 @@ spec:
     targetPort: http
 ```
 
-## よくある失敗
+## よくある問題
 | 症状 | 原因と対処 |
 |---|---|
-| Pod が `ImagePullBackOff` | WAN の不通か、タグの間違い。タグを固定して `IfNotPresent` にする。ノードにまだないイメージは、WAN が戻るまで取得できない |
-| Service に `EXTERNAL-IP` が付かない (`<pending>`) | 固定の IP を使うのに、ラベル `lbipam.technotut.net/static: "true"` がない。または、IP が他の Service で使用中 |
-| Service は `Running` だが、通信できない | FortiGate のポリシーがない。`kubectl get fortigate -A` で `Ready` を確認する。`selector` とラベルの不一致も確認する |
-| 名前 (`*.svc.technotut.net`) が引けない | annotation の `hostname` が `svc.technotut.net` 配下でない。ExternalDNS の反映を待つ |
-| Pod の作成が `ContainerCreating` のまま | `vlan` が許可外、または NAD の指定の間違い (`name: vxlan`、`namespace: kube-public`) |
-| PVC が `Pending` | `storageClassName` の間違い。nas のクラスタでは `nas-local` で、PV を先に作る |
+| Pod が `ImagePullBackOff` | WAN の不通かタグの誤り。タグを固定して `IfNotPresent` にする。ノードにないイメージは WAN の復旧まで取得不可 |
+| Service の `EXTERNAL-IP` が `<pending>` のまま | 固定の IP を使用するのにラベル `lbipam.technotut.net/static: "true"` がない。または IP が他の Service で使用中 |
+| Service は `Running` だが、通信できない | FortiGate のポリシーがない。`kubectl get fortigate -A` で `Ready` を確認。`selector` とラベルの不一致も確認 |
+| `*.svc.technotut.net` の名前を解決できない | annotation の `hostname` が `svc.technotut.net` 配下でない。または ExternalDNS の反映待ち |
+| Pod の作成が `ContainerCreating` のまま | `vlan` が許可外、または NAD の指定の誤り。正しくは `name: vxlan`・`namespace: kube-public` |
+| PVC が `Pending` | `storageClassName` の誤り。nas のクラスタでは `nas-local` を使用し、PV を先に作成 |
 | 更新したのに Pod が変わらない | Argo CD の同期待ち。`:latest` や `:main` に `IfNotPresent` を使うと、新しいイメージを取得しない |
-| 手で直したのに元に戻る | `selfHeal: true` のため。Git を直す |
-| ファイルを消したのに資源が残る | `prune: false` のため。`kubectl delete` で手動で消す |
-| Pod が OOMKilled で再起動を繰り返す | メモリの `limits` が足りない。`requests` と `limits` を見直す |
-| 2 つの Pod が同じボリュームに書いて壊れる | `Recreate` にしていない (`RollingUpdate` のまま) |
+| 手動で修正した内容が元に戻る | `selfHeal: true` のため。Git で修正 |
+| ファイルを削除したのに資源が残る | `prune: false` のため。`kubectl delete` で手動で削除 |
+| Pod が OOMKilled で再起動を繰り返す | メモリの `limits` が不足。`requests` と `limits` を見直す |
+| 2つの Pod が同じボリュームに書き込んで破損する | `Recreate` ではなく `RollingUpdate` のまま |

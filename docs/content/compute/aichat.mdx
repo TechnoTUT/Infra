@@ -5,85 +5,95 @@ sidebar_position: 6
 ---
 
 ## 概要
-[AI チャット](/service/aichat) (aichat) は、Gemini の function calling で、クラスタ、FortiGate、ネットワーク、リポジトリを調べて答える Web チャットです。画面の承認ボタンを押したときだけ、一部の操作を実行します。\
-定期の監視と Discord への通知は、チャットとは別の仕組みです ([監視と通知](/compute/monitoring))。
+[AI チャット](/service/aichat) aichat は、Gemini の function calling でクラスタ・FortiGate・ネットワーク・リポジトリを調査して回答する Web チャットです。画面の承認ボタンを押した場合のみ、一部の操作を実行します。\
+定期の監視と Discord への通知は、チャットとは別の仕組みです。詳細は [監視と通知](/compute/monitoring) に記載します。
 
 | 項目 | 内容 |
 |---|---|
-| ソース | [TechnoTUT/infra-assistant](https://github.com/TechnoTUT/infra-assistant) (Python、FastAPI、google-genai。依存は uv で管理) |
-| イメージ | `ghcr.io/technotut/infra-assistant` (infra-assistant リポジトリの GitHub Actions がビルド)。チャットは `:main`、監視の CronJob などは `:sha-<コミット>` に固定。`netprobe` は別イメージ `ghcr.io/technotut/netprobe:main` |
-| マニフェスト | [`k8s/manifest/aichat/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat) (Argo CD の Application `aichat`)、[`aichat-rbac/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat-rbac) (`aichat-rbac`)、[`netprobe/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/netprobe) (`netprobe`) |
-| モデル | `gemini-3.8-flash` (Gemini API)。Deployment の環境変数 `GEMINI_MODEL` で変える。1 問でツールを呼ぶたびに 1 リクエストを使うので、レート制限 (RPM・TPM) が低いモデルは避ける。有料枠なので、使った分だけ課金される |
-| URL | http://ai.svc.technotut.net (Cilium Ingress。VLAN 10・20 から HTTP を許可) |
-| Secret | `aichat` (Gemini API キー `gemini-api-key`、Discord の Webhook URL `discord-webhook-url`)、`fortigate-readonly` (FortiGate の読み取り専用トークン `token`)。Ansible の `aichat.yml` が、Ansible Vault の `vault_gemini_api_key`、`vault_discord_webhook_url` (任意)、`vault_fortigate_readonly_token` (任意) から作る |
+| ソース | [TechnoTUT/infra-assistant](https://github.com/TechnoTUT/infra-assistant)。Python・FastAPI・google-genai で実装し、依存は uv で管理 |
+| イメージ | `ghcr.io/technotut/infra-assistant`。infra-assistant リポジトリの GitHub Actions がビルド。チャットは `:main`、監視の CronJob などは `:sha-<コミット>` に固定。`netprobe` は別イメージ `ghcr.io/technotut/netprobe:main` |
+| マニフェスト | [`k8s/manifest/aichat/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat)、[`aichat-rbac/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat-rbac)、[`netprobe/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/netprobe)。Argo CD の Application 名はそれぞれ `aichat`・`aichat-rbac`・`netprobe` |
+| モデル | Gemini API の `gemini-3.8-flash`。Deployment の環境変数 `GEMINI_MODEL` で変更。1問でツールを呼ぶたびに1リクエストを消費するため、RPM・TPM のレート制限が低いモデルは不適。有料枠のため、使用量に応じて課金 |
+| URL | http://ai.svc.technotut.net 。Cilium Ingress で公開し、VLAN 10・20 から HTTP を許可 |
+| Secret | `aichat` に Gemini API キー `gemini-api-key` と Discord の Webhook URL `discord-webhook-url`、`fortigate-readonly` に FortiGate の読み取り専用トークン `token`。Ansible の `aichat.yml` が Ansible Vault の `vault_gemini_api_key` から作成。`vault_discord_webhook_url`・`vault_fortigate_readonly_token` は任意 |
 
 ## 仕組み
-1. ブラウザが質問と、それまでのやりとりを `POST /api/chat` に送ります。サーバーはジョブを作って ID を返します。
-2. サーバーは Gemini に質問とツールの一覧を渡します。Gemini がツールを呼ぶと、サーバーが実行して結果を返します。これを答えが出るまで (最大 10 回) 繰り返します。
-3. ブラウザは `GET /api/jobs/<ID>` を 1 秒ごとに読み、ツールの呼び出しと答えを表示します。
+1. ブラウザが、質問とそれまでの会話を `POST /api/chat` に送信します。サーバーはジョブを作成し、ID を返します。
+2. サーバーは Gemini に質問とツールの一覧を渡します。Gemini がツールを呼び出すと、サーバーが実行して結果を返します。回答が出るまで最大10回繰り返します。
+3. ブラウザは `GET /api/jobs/<ID>` を1秒ごとに取得し、ツールの呼び出しと回答を表示します。
 
-ジョブとポーリングにしているのは、Cilium Ingress (Envoy) のルートが 15 秒で切れるためです。ツールを何回も呼ぶ質問は 15 秒を超えます。\
-ジョブはメモリに持つので、レプリカは 1 つです。会話の履歴はブラウザが持ち、サーバーには残りません。
+ジョブとポーリングで実装する理由は、Cilium Ingress の Envoy のルートが15秒で切断されるためです。ツールを何度も呼ぶ質問は15秒を超えます。\
+ジョブはメモリに保持するため、レプリカは1つです。会話の履歴はブラウザが保持し、サーバーには残りません。
 
 ### ツール
 | ツール | 内容 |
 |---|---|
 | `cluster_overview` | ノード、問題のある Pod、Argo CD のアプリの状態 |
-| `list_resources` / `get_resource` | `kubectl get` / `kubectl get -o yaml` 相当 |
-| `get_pod_logs` | `kubectl logs` 相当 (最大 300 行) |
+| `list_resources` / `get_resource` | `kubectl get`・`kubectl get -o yaml` 相当 |
+| `get_pod_logs` | `kubectl logs` 相当。最大300行 |
 | `get_events` | `kubectl get events` 相当 |
-| `ping` / `dns_lookup` / `tcp_check` / `http_check` | Pod から宛先への ping、DNS (nslookup 相当)、TCP 接続、HTTP の状態を調べる (Pod から見た結果) |
-| `vlan_probe` | VLAN 10、20、40、42〜45 の側から ping / arping / traceroute / DNS / TCP / HTTP を出す。必要になったとき、検証用の Pod (netprobe) をその VLAN に VXLAN でつないで起動し、使い終わって 5 分で消す |
-| `fortigate_overview` / `fortigate_policies` / `fortigate_dhcp_leases` / `fortigate_routes` / `fortigate_interfaces` | FortiGate の読み取り (負荷、ポリシーとヒット数、DHCP のリース、経路、インターフェース)。書き込みはできない |
-| `list_repo_files` / `read_repo_file` / `search_repo` | git-sync が取り込んだリポジトリを読む |
-| `propose_action` | クラスタを変更する操作の**提案**。実行はせず、画面に承認ボタンを出す ([操作の承認](#操作の承認)) |
-| `report_issue` | 調べて見つかった問題を、Discord の Webhook に報告する |
+| `ping` / `dns_lookup` / `tcp_check` / `http_check` | Pod から宛先への ping、nslookup 相当の DNS、TCP 接続、HTTP の状態を確認。結果は Pod から見たもの |
+| `vlan_probe` | VLAN 10・20・40・42〜45 の側から ping・arping・traceroute・DNS・TCP・HTTP を実行。必要時に検証用の Pod netprobe を VXLAN でその VLAN に接続して起動し、使用後5分で削除 |
+| `fortigate_overview` / `fortigate_policies` / `fortigate_dhcp_leases` / `fortigate_routes` / `fortigate_interfaces` | FortiGate の負荷・ポリシーとヒット数・DHCP のリース・経路・インターフェースの読み取り。書き込みは不可 |
+| `list_repo_files` / `read_repo_file` / `search_repo` | git-sync が取得したリポジトリの読み取り |
+| `propose_action` | クラスタを変更する操作の提案。実行はせず、画面に承認ボタンを表示。詳細は [操作の承認](#操作の承認) |
+| `report_issue` | 調査で発見した問題を Discord の Webhook に報告 |
 
-リポジトリは、サイドカーの git-sync が TechnoTUT/Infra の main を 5 分ごとに取り込みます。
+リポジトリは、サイドカーの git-sync が TechnoTUT/Infra の main を5分ごとに取得します。
 
 ## 操作の承認
-クラスタを変える操作は、AI が直接は実行できません。次の流れで、人が承認したときだけ実行します。
+クラスタを変更する操作を AI は直接実行できません。次の流れで、人が承認した場合のみ実行します。
 
-1. AI が `propose_action` で操作を提案します。サーバーは操作の種類、名前、namespace を検証して、メモリに保持します (10 分で期限切れ)。ブラウザには ID と説明だけが渡ります。
-2. 画面に、操作の内容と「実行する」「やめる」のボタンが出ます。
-3. 「実行する」を押すと `POST /api/actions/<ID>/approve` が、ブラウザから送った ID に対応する、サーバーが保持している内容だけを、1 回だけ実行します (内容は差し替えられません)。「やめる」は `/reject` です。
-4. 承認と却下は、Discord に記録します (操作、結果、送信元の IP)。
+1. AI が `propose_action` で操作を提案します。サーバーは操作の種類・名前・namespace を検証し、メモリに10分間保持します。ブラウザには ID と説明のみを渡します。
+2. 画面に、操作の内容と「実行する」「やめる」のボタンを表示します。
+3. 「実行する」を押すと、`POST /api/actions/<ID>/approve` が ID に対応する操作を1回のみ実行します。実行するのはサーバーが保持している内容であり、ブラウザから差し替えることはできません。「やめる」は `/reject` を送信します。
+4. 承認と却下は、操作・結果・送信元の IP とともに Discord に記録します。
 
 | 操作 | 内容 | 対象 |
 |---|---|---|
-| `restart_pod` | Pod を削除して作り直させる | cam1、cam2、dmxctl、dmxsim、live、ndi、plmux、speedtest、time |
+| `restart_pod` | Pod を削除して再作成 | cam1、cam2、dmxctl、dmxsim、live、ndi、plmux、speedtest、time |
 | `rollout_restart` | Deployment・StatefulSet・DaemonSet の rollout restart | 同上 |
-| `run_cronjob` | CronJob から Job を作る | 同上 |
-| `argocd_refresh` / `argocd_sync` | Argo CD のアプリの Refresh、Sync | argocd namespace のアプリ |
-| `cordon_node` / `uncordon_node` | ノードの `spec.unschedulable` を変える | becky、packard、marie |
+| `run_cronjob` | CronJob から Job を作成 | 同上 |
+| `argocd_refresh` / `argocd_sync` | Argo CD のアプリの Refresh・Sync | argocd namespace のアプリ |
+| `cordon_node` / `uncordon_node` | ノードの `spec.unschedulable` を変更 | becky、packard、marie |
 
-環境変数 `APPROVER_CIDRS` (カンマ区切りの CIDR) を設定すると、その送信元からしか承認できなくなります。空なら制限しません。送信元は、Cilium Ingress (Envoy) が `X-Forwarded-For` の末尾に足す値を使います。
+環境変数 `APPROVER_CIDRS` にカンマ区切りの CIDR を設定すると、その送信元からのみ承認できます。空の場合は制限しません。送信元には、Cilium Ingress の Envoy が `X-Forwarded-For` の末尾に追加する値を使用します。
 
 ## 安全のための制限
-- ServiceAccount `aichat` の ClusterRole `aichat-readonly` は、種類を列挙した `get` / `list` / `watch` だけです。Secret、`pods/exec`、書き込みの verb は含みません (書き込みは次の項目)。
-- 書き込みは、画面の確認ボタンで承認した操作だけです。
-  - ClusterRole `aichat-operator` (Pod の `delete`、Deployment・StatefulSet・DaemonSet の `patch`、Job の `create`) と、argocd の Role (Application の `patch`) を、アプリの namespace (cam1、cam2、dmxctl、dmxsim、live、ndi、plmux、speedtest、time) にだけ RoleBinding で与えます。kube-system、argocd のほかのリソース、cilium、arc-*、external-dns、registry、fortigate-operator、aichat 自身は対象外です。
-  - ClusterRole `aichat-node-cordon` は、ノード `becky`、`packard`、`marie` の `patch` だけ (`resourceNames` で絞る)。
-  - マニフェストは [`k8s/manifest/aichat-rbac/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat-rbac) (Argo CD の Application `aichat-rbac`) にあります。
-- アプリでも、読める種類を `app/tools.py` の `KINDS` に限っています。種類を足すときは、ClusterRole と `KINDS` の両方に足します。
-- リポジトリの `vault.yml`、`.git`、鍵らしいファイル (`*.key`、`*.pem`) は読みません。
-- 質問とクラスタの情報は Gemini API (有料枠) に送られます。外部のサービスに送ることに変わりはないので、Secret を読めないようにしています。ただし Pod のログはそのまま送るので、ログに秘密を出すアプリには注意します。
-- ネットワーク診断は、ループバックとリンクローカル (クラウドのメタデータなど) には送りません。TCP と HTTP は決まったポートだけ、HTTP は本文を読まず状態とヘッダーだけ、全体で 1 分に 30 回までです。ping は特権なしの ICMP (Pod の `net.ipv4.ping_group_range` で許可されている必要がある) を使います。
-- `vlan_probe` の Pod は、aichat が `netprobe` 名前空間に作ります。aichat に与える権限はその名前空間の Pod の get / list / create / delete だけで、Pod の仕様 (イメージ、NET_RAW と NET_ADMIN だけの capability、root、ReadOnly のファイルシステム) は aichat のコードに固定です。AI が選べるのは VLAN だけです。同時に 2 つまで (ResourceQuota)、15 分で自動停止 (`activeDeadlineSeconds`)、API (8080) には aichat からだけつなげます (NetworkPolicy)。対象の VLAN は、`vxlan_cni_allowed_vlans` と `app/netdiag.py` の `NETPROBE_VLANS` の両方に足します (DHCP サーバがない VLAN 30 は除く)。
-- FortiGate には、読み取り専用のプロファイル `readonly-api` と API ユーザー `infra-readonly` (trusthost は dmz の `192.168.99.128/25`) があります。API への GET だけを、許可した path にだけ送ります (`app/fortigate.py`)。設定ファイルの取得 (backup) には、メンテナンス権限が要るので与えていません。
-- Discord への報告は、10 分に 5 件まで、同じ題名は 30 分は再送せず、メンションは無効、秘密らしい文字列は伏せて送ります。画面にログインがないので、誰かの質問で報告が送られることがあります。
-- 画面にログインはありません。VLAN 10・20 の誰でも使えます。同時に動かす質問は 2 つまで (`MAX_CONCURRENT`) です。
+- 読み取りの権限\
+  ServiceAccount `aichat` の ClusterRole `aichat-readonly` は、列挙した種類の `get`・`list`・`watch` のみです。Secret・`pods/exec`・書き込みの verb は含みません。
+- 書き込みの権限\
+  画面の確認ボタンで承認した操作のみです。
+  - ClusterRole `aichat-operator` と argocd の Role を、アプリの namespace cam1・cam2・dmxctl・dmxsim・live・ndi・plmux・speedtest・time にのみ RoleBinding で付与します。`aichat-operator` は Pod の `delete`、Deployment・StatefulSet・DaemonSet の `patch`、Job の `create` です。argocd の Role は Application の `patch` です。kube-system、argocd のほかのリソース、cilium、arc-*、external-dns、registry、fortigate-operator、aichat 自身は対象外です。
+  - ClusterRole `aichat-node-cordon` は、ノード `becky`・`packard`・`marie` の `patch` のみです。`resourceNames` で対象を限定します。
+  - マニフェストは Argo CD の Application `aichat-rbac` の [`k8s/manifest/aichat-rbac/`](https://github.com/TechnoTUT/Infra/tree/main/k8s/manifest/aichat-rbac) に配置しています。
+- アプリ側の制限\
+  読み取れる種類を `app/tools.py` の `KINDS` に限定します。種類を追加する場合は、ClusterRole と `KINDS` の両方に追加します。
+- リポジトリの除外\
+  `vault.yml`、`.git`、`*.key`・`*.pem` のような鍵と思われるファイルは読み取りません。
+- 外部への送信\
+  質問とクラスタの情報は有料枠の Gemini API に送信されます。外部のサービスへの送信であるため、Secret は読み取れないようにしています。ただし Pod のログはそのまま送信するため、ログに秘密情報を出力するアプリには注意が必要です。
+- ネットワーク診断\
+  ループバックと、クラウドのメタデータなどのリンクローカルには送信しません。TCP と HTTP は決められたポートのみで、HTTP は本文を読まずに状態とヘッダーのみを確認します。全体で1分に30回までです。ping は特権なしの ICMP を使用するため、Pod の `net.ipv4.ping_group_range` で許可されている必要があります。
+- `vlan_probe` の Pod\
+  aichat が `netprobe` 名前空間に作成します。aichat の権限はその名前空間の Pod の get・list・create・delete のみです。Pod の仕様は aichat のコードに固定しており、AI が選択できるのは VLAN のみです。イメージ、capability は NET_RAW と NET_ADMIN のみ、root、読み取り専用のファイルシステムという仕様です。同時に2つまでを ResourceQuota で、15分での自動停止を `activeDeadlineSeconds` で、ポート8080の API への接続を aichat のみに NetworkPolicy で制限します。対象の VLAN は `vxlan_cni_allowed_vlans` と `app/netdiag.py` の `NETPROBE_VLANS` の両方に追加します。DHCP サーバのない VLAN 30 は対象外です。
+- FortiGate\
+  読み取り専用のプロファイル `readonly-api` と API ユーザー `infra-readonly` を使用し、trusthost は dmz の `192.168.99.128/25` です。`app/fortigate.py` で許可した path への GET のみを送信します。設定ファイルを取得する backup にはメンテナンスの権限が必要なため、付与していません。
+- Discord への報告\
+  10分に5件まで、同じ題名は30分間再送せず、メンションは無効化し、秘密情報と思われる文字列は伏せて送信します。画面にログインがないため、任意の利用者の質問で報告が送信される場合があります。
+- 利用者\
+  画面にログインはなく、VLAN 10・20 の誰でも利用できます。同時に処理する質問は `MAX_CONCURRENT` で2つまでです。
 
 ## 導入
-1. [Google AI Studio](https://aistudio.google.com/apikey) で API キーを発行します (有料枠。課金を有効にしたプロジェクトで発行します)。
-2. Ansible Vault に入れて、Secret を作ります。
+1. [Google AI Studio](https://aistudio.google.com/apikey) で API キーを発行します。有料枠のため、課金を有効化したプロジェクトで発行します。
+2. API キーを Ansible Vault に追加し、Secret を作成します。
    ```bash
    cd k8s/ansible
-   ansible-vault edit inventory/group_vars/all/vault.yml   # vault_gemini_api_key: "<キー>" を足す。任意: vault_discord_webhook_url、vault_fortigate_readonly_token
-   ansible becky -m ansible.builtin.include_role -a "name=addons tasks_from=aichat"   # main のクラスタだけ
+   ansible-vault edit inventory/group_vars/all/vault.yml   # vault_gemini_api_key: "<キー>" を追加。任意: vault_discord_webhook_url、vault_fortigate_readonly_token
+   ansible becky -m ansible.builtin.include_role -a "name=addons tasks_from=aichat"   # main のクラスタのみ
    ```
-3. main にマージすると、Argo CD がアプリをデプロイします。Secret を後から作ったときは、Pod を作り直します (`kubectl -n aichat rollout restart deploy/aichat`)。
-4. FortiGate の読み取り専用のユーザーとトークンは、FortiGate の CLI で作ります。
+3. main にマージすると、Argo CD がアプリをデプロイします。Secret を後から作成した場合は、`kubectl -n aichat rollout restart deploy/aichat` で Pod を再作成します。
+4. FortiGate の読み取り専用のユーザーとトークンを、FortiGate の CLI で作成します。
    ```
    config system accprofile
        edit "readonly-api"
@@ -111,16 +121,16 @@ sidebar_position: 6
            end
        next
    end
-   execute api-user generate-key infra-readonly    # 出力のトークンを vault_fortigate_readonly_token に入れる
+   execute api-user generate-key infra-readonly    # 出力のトークンを vault_fortigate_readonly_token に設定
    ```
 
-ghcr.io のパッケージ `infra-assistant` と `netprobe` が非公開だと、イメージを pull できません。初回のビルド後、パッケージの設定で公開 (Public) にします。
+ghcr.io のパッケージ `infra-assistant` と `netprobe` が非公開の場合、イメージを pull できません。初回のビルド後に、パッケージの設定で Public に変更します。
 
-## 手元で動かす
+## ローカルでの実行
 ```bash
 git clone https://github.com/TechnoTUT/infra-assistant
 cd infra-assistant
 uv sync
 GEMINI_API_KEY=<キー> REPO_DIR=<Infra の clone> uv run uvicorn app.main:app --reload
 ```
-クラスタには手元の kubeconfig で接続します。http://localhost:8000 を開きます。
+クラスタにはローカルの kubeconfig で接続します。ブラウザで http://localhost:8000 を開きます。

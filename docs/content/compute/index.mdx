@@ -5,20 +5,18 @@ slug: /compute
 sidebar_position: 1
 ---
 
-[TechnoTUT Network](/) では、コンテナ型の仮想化手法を採用し、計算資源を提供しています。  
-コンテナ型仮想化は、Linux カーネルの機能を利用してプロセスを隔離する方式です。Linux カーネルを共有することで、仮想マシンよりも軽量で高速に動作します。
-TechnoTUT Network では、Kubernetes をコンテナオーケストレーションツールとして採用しています。Infrastructure as Code (IaC) による運用が可能であり、運用の効率化を実現します。
+[TechnoTUT Network](/) は、コンテナ型仮想化で計算資源を提供します。構築手順は [Kubernetes (k8s) 構築方法](/compute/deploy) に記載します。
 
-構築方法については、[Kubernetes (k8s) 構築方法](/compute/deploy)を参照してください。
+コンテナ型仮想化は、Linux カーネルの機能でプロセスを隔離する方式です。Linux カーネルを共有するため、仮想マシンより軽量・高速に動作します。コンテナオーケストレーションには Kubernetes を採用し、Infrastructure as Code (IaC) で運用を効率化します。
 
 ## Kubernetes とは
-Kubernetesは、複数サーバで複数のコンテナを管理するためのツールです。  
-TechnoTUTでは、以下のリポジトリでKubernetesの管理を行っています。  
+Kubernetes は、複数のサーバで複数のコンテナを管理するツールです。TechnoTUT では、次のリポジトリで Kubernetes を管理します。
+
 <RepoCard repo="TechnoTUT/Infra" />
 
 ## クラスタ構成
 
-3 台の物理サーバ (`becky`, `packard`, `marie`) で構成する `main` と、`ongeki` で動く `nas` の 2 クラスタから構成されます。2 つのクラスタは **Cilium Cluster Mesh** で接続されています。`becky`, `packard`, `marie` には Debian 13 が、`ongeki` には AlmaLinux 10 がインストールされ、`kubeadm` でクラスタが構築されています。
+物理サーバ3台 `becky`・`packard`・`marie` で構成する `main` と、`ongeki` で動作する `nas` の2クラスタで構成します。2つのクラスタは Cilium Cluster Mesh で接続します。`becky`・`packard`・`marie` には Debian 13、`ongeki` には AlmaLinux 10 をインストールし、`kubeadm` でクラスタを構築しています。
 
 ```mermaid
 flowchart LR
@@ -37,7 +35,7 @@ flowchart LR
 | `marie` | Debian 13 | 4 CPU | 12 GB | `192.168.99.202/25` | `main` Worker |
 | `ongeki` | AlmaLinux 10 | 4 CPU | 8 GB | `192.168.98.2/30` | `nas` Control-Plane / Worker |
 
-Control-Plane ノードは、API サーバ・スケジューラ・コントローラマネージャなどの制御コンポーネントを実行し、Worker ノードはアプリケーションの Pod を実行します。
+Control-Plane ノードは API サーバ・スケジューラ・コントローラマネージャなどの制御コンポーネントを実行します。Worker ノードはアプリケーションの Pod を実行します。
 
 ## 技術スタック
 
@@ -53,15 +51,15 @@ Control-Plane ノードは、API サーバ・スケジューラ・コントロ�
 | 内部 DNS | ExternalDNS + [FortiGate の webhook](https://github.com/TechnoTUT/external-dns-fortigate-webhook) | Helm Chart `1.21.1` | `svc.technotut.net` のレコードを FortiGate の DNS データベースに REST API で登録 |
 | GitOps | Argo CD | Helm Chart `10.12.1` | `main` ブランチの `k8s/manifest/` を自動同期 (`root` Application で各アプリを管理) |
 | CI Runner | Actions Runner Controller | `0.15.1` | GitHub Actions の self-hosted runner をジョブ実行時のみ Pod として起動 |
-| 運用支援 | [AI チャット](/compute/aichat) (Gemini API) | `gemini-3.8-flash` | クラスタ、FortiGate、ネットワークを調べて答える。承認ボタンで一部の操作を実行 |
-| 監視・通知 | [CronJob と DaemonSet](/compute/monitoring) (LLM なし) | 5 分ごと | 状態が変わったとき (問題、悪化、復旧、FortiGate の設定変更) だけ Discord に通知 |
+| 運用支援 | [AI チャット](/compute/aichat) (Gemini API) | `gemini-3.8-flash` | クラスタ・FortiGate・ネットワークを調査して回答。承認ボタンで一部の操作を実行 |
+| 監視・通知 | [CronJob と DaemonSet](/compute/monitoring) (LLM なし) | 5 分ごと | 問題・悪化・復旧・FortiGate の設定変更で状態が変化したときのみ Discord に通知 |
 
 ## 構築と運用の仕組み
 
-クラスタの構築・設定反映は [k8s/ansible/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible) の Ansible Playbook で自動化し、アプリケーションのデプロイは Argo CD による GitOps で行います。
+クラスタの構築と設定の反映は [k8s/ansible/](https://github.com/TechnoTUT/Infra/tree/main/k8s/ansible) の Ansible Playbook で自動化します。アプリケーションは Argo CD による GitOps でデプロイします。
 
 ### Ansible による基盤構築
-管理用マシンから SSH で実行し、ノードには Ansible をインストールしません。Playbook (`playbooks/site.yml`) は冪等に設計されており、設定変更時も同じコマンドで差分のみ反映できます。
+管理用マシンから SSH で実行するため、ノードには Ansible をインストールしません。Playbook `playbooks/site.yml` は冪等に設計しており、設定の変更時も同じコマンドで差分のみを反映できます。
 
 | ロール | 対象 | 役割 |
 | :--- | :--- | :--- |
@@ -72,11 +70,11 @@ Control-Plane ノードは、API サーバ・スケジューラ・コントロ�
 | `kubeadm` | 全ノード | `kubelet` / `kubeadm` / `kubectl` 導入、`kubeadm init` / `join` |
 | `addons` | Control-Plane | Helm、Cilium、Multus、NFS Provisioner、Argo CD、ExternalDNS の導入 |
 
-詳細な手順は [Kubernetes (k8s) 構築方法](/compute/deploy) を参照してください。実機を使わずに Podman 上で Playbook を検証するテスト手順は [Podman による疑似クラスタテスト](/compute/test) にまとめています。
+詳細な手順は [Kubernetes (k8s) 構築方法](/compute/deploy) に記載します。実機を使用せずに Podman 上で Playbook を検証する手順は [Podman による疑似クラスタテスト](/compute/test) に記載します。
 
 ### 監視と通知
-5 分ごとのヘルスチェック (クラスタ、ノードの設定、ネットワーク、FortiGate の負荷) と、FortiGate の設定の変更検知が動いています。状態が変わったときだけ Discord に通知します。LLM は使いません。詳しくは [監視と通知](/compute/monitoring)、質問に答える [AI チャット](/compute/aichat) は別の仕組みです。
+クラスタ・ノードの設定・ネットワーク・FortiGate の負荷を5分ごとに確認し、FortiGate の設定の変更も検知します。状態が変化したときのみ Discord に通知し、LLM は使用しません。詳細は [監視と通知](/compute/monitoring) に記載します。質問に回答する [AI チャット](/compute/aichat) は別の仕組みです。
 
 ### Argo CD による GitOps
-Argo CD はリポジトリの `main` ブランチを監視しており、`k8s/manifest/apps/` や各アプリのマニフェストを更新してマージすると自動で同期されます。`nas` クラスタのアプリも `main` クラスタ上の Argo CD から管理しています。\
+Argo CD はリポジトリの `main` ブランチを監視します。`k8s/manifest/apps/` や各アプリのマニフェストを更新してマージすると、自動で同期します。`nas` クラスタのアプリも `main` クラスタ上の Argo CD で管理します。\
 https://cd.svc.technotut.net/
